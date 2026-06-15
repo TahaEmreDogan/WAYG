@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 320" width="540" height="320">
+  
+  <path d="M 60 160 Q 270 60 480 130" fill="none" stroke="#2563eb" stroke-width="3" stroke-dasharray="10,7" stroke-linecap="round"/>
+  
+  <polygon points="480,130 468,118 468,142" fill="#2563eb"/>
+
+  
+  <circle cx="270" cy="52" r="18" fill="#2563eb"/>
+  <circle cx="270" cy="52" r="8" fill="#ffffff"/>
+  <path d="M 270 70 L 262 85 Q 270 92 278 85 Z" fill="#2563eb"/>
+
+  
+  <text x="30" y="240" font-family="'Arial Black', 'Arial', sans-serif" font-weight="900" font-size="175" fill="#1B2B6B" letter-spacing="-2">W</text>
+
+  
+  <defs>
+    <linearGradient id="aGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#2563eb;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#1d4ed8;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <text x="170" y="240" font-family="'Arial Black', 'Arial', sans-serif" font-weight="900" font-size="175" fill="url(#aGrad)" letter-spacing="-2">A</text>
+
+  
+  <polygon points="270,158 257,195 270,187 283,195" fill="white" opacity="0.9"/>
+
+  
+  <text x="310" y="240" font-family="'Arial Black', 'Arial', sans-serif" font-weight="900" font-size="175" fill="#1B2B6B" letter-spacing="-2">Y</text>
+
+  
+  <text x="415" y="240" font-family="'Arial Black', 'Arial', sans-serif" font-weight="900" font-size="175" fill="#1B2B6B" letter-spacing="-2">G</text>
+
+  
+  <line x1="30" y1="272" x2="95" y2="272" stroke="#2563eb" stroke-width="3"/>
+  <line x1="445" y1="272" x2="510" y2="272" stroke="#2563eb" stroke-width="3"/>
+  <text x="270" y="278" font-family="'Arial', sans-serif" font-weight="700" font-size="22" fill="#1B2B6B" text-anchor="middle" letter-spacing="6">WHERE ARE YOU GOING</text>
+</svg>

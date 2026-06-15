@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "name": "wayg-ai",
+  "functions": {
+    "api/communityAssistant.js": {
+      "maxDuration": 20
+    }
+  }
+}

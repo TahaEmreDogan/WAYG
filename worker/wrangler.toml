@@ -1,0 +1,6 @@
+name = "wayg-ai"
+main = "wayg-ai-worker.js"
+compatibility_date = "2026-05-17"
+
+[vars]
+OPENAI_MODEL = "gpt-5.4-nano"

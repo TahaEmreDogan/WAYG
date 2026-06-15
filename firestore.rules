@@ -1,0 +1,111 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'destinationId',
+          'userId',
+          'userName',
+          'userPhotoURL',
+          'photoURL',
+          'rating',
+          'text',
+          'createdAt',
+          'status'
+        ])
+        && request.resource.data.destinationId is string
+        && request.resource.data.userId is string
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.userName is string
+        && request.resource.data.userPhotoURL is string
+        && request.resource.data.photoURL is string
+        && request.resource.data.rating is number
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 3
+        && request.resource.data.text.size() <= 1000
+        && request.resource.data.status in ['pending', 'published'];
+      allow update, delete: if signedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+    }
+
+
+
+    match /publicProfiles/{uid} {
+      allow read: if true;
+      allow write: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'photoURL', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.photoURL is string;
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+
+    match /plans/{planId} {
+      allow read, write: if signedIn() && request.auth.uid == resource.data.ownerUid;
+      allow create: if signedIn() && request.auth.uid == request.resource.data.ownerUid;
+    }
+
+
+    match /favorites/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+
+
+    match /routePrices/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+
+    match /aiUsage/{usageId} {
+      allow read, write: if signedIn() && usageId.matches(request.auth.uid + "_.*");
+    }
+
+
+    match /destinations/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+
+    match /messages/{id} {
+      allow create: if true;
+      allow read: if isAdmin();
+    }
+
+
+    match /topics/{topicId} {
+      allow read: if true;
+      allow create: if signedIn();
+      allow update: if signedIn();
+      allow delete: if signedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      match /replies/{replyId} {
+        allow read: if true;
+        allow create: if signedIn();
+        allow update, delete: if signedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      }
+    }
+  }
+}
+
+

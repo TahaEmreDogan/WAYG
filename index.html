@@ -1,0 +1,1561 @@
+<!doctype html>
+<html lang="tr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WAYG | Where Are You Going</title>
+  <meta name="description" content="Seyahat bütçenizi hesaplayın, bütçenize uygun destinasyonları keşfedin." />
+  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="mobile.css?v=5" />
+  
+  <style>
+    
+    .mobile-menu-btn {
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 5px;
+      width: 38px; height: 38px;
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
+      padding: 8px;
+      flex-shrink: 0;
+    }
+    .mobile-menu-btn span {
+      display: block;
+      width: 16px; height: 2px;
+      background: var(--ink);
+      border-radius: 2px;
+      transition: transform 0.3s, opacity 0.3s, width 0.3s;
+      transform-origin: center;
+    }
+    .mobile-menu-btn.is-open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+    .mobile-menu-btn.is-open span:nth-child(2) { opacity: 0; width: 0; }
+    .mobile-menu-btn.is-open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+    
+    .mobile-nav-overlay {
+      position: fixed; inset: 0;
+      z-index: 9998;
+      background: rgba(15,23,42,0.6);
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: opacity 0.28s, visibility 0.28s;
+    }
+    .mobile-nav-overlay.is-open {
+      opacity: 1; visibility: visible; pointer-events: auto;
+    }
+    .mobile-nav-drawer {
+      position: fixed; top: 0; left: 0;
+      height: 100%; width: min(300px, 85vw);
+      background: var(--surface-solid, #fff);
+      box-shadow: 6px 0 40px rgba(15,23,42,0.2);
+      display: flex; flex-direction: column;
+      transform: translateX(-100%);
+      transition: transform 0.32s cubic-bezier(0.4,0,0.2,1);
+      z-index: 9999; overflow-y: auto;
+    }
+    .mobile-nav-overlay.is-open .mobile-nav-drawer {
+      transform: translateX(0);
+    }
+    .mobile-nav-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px; border-bottom: 1px solid var(--line, #dde3ef);
+      flex-shrink: 0; background: var(--surface, rgba(255,255,255,0.85));
+    }
+    .mobile-nav-logo { height: 30px; }
+    .mobile-nav-close {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 1.5px solid var(--line, #dde3ef);
+      background: var(--canvas, #f0f4f8);
+      color: var(--ink, #1a2340); font-size: 1.3rem;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; line-height: 1;
+    }
+    .mobile-nav-links {
+      display: flex; flex-direction: column;
+      padding: 10px; gap: 2px; flex: 1;
+    }
+    .mobile-nav-link {
+      display: flex; align-items: center; gap: 13px;
+      width: 100%; padding: 13px 14px;
+      border: none; border-radius: 8px;
+      background: transparent;
+      color: var(--ink, #1a2340);
+      font-size: 0.97rem; font-weight: 600;
+      text-align: left; cursor: pointer;
+      transition: background 0.18s;
+      font-family: inherit;
+    }
+    .mobile-nav-link:hover, .mobile-nav-link.is-active {
+      background: var(--teal-light, #eff6ff);
+      color: var(--navy, #1B2B6B);
+    }
+    .mobile-nav-link svg { flex-shrink: 0; color: var(--muted, #687693); }
+    .mobile-nav-link:hover svg, .mobile-nav-link.is-active svg {
+      color: var(--teal, #2563eb);
+    }
+
+    
+    .mobile-nav-user-section {
+      padding: 14px 18px 10px;
+      border-top: 1px solid var(--line, #dde3ef);
+      flex-shrink: 0;
+    }
+    .mobile-nav-user-card {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 14px;
+      background: var(--teal-light, #eff6ff);
+      border: 1px solid var(--teal-border, #bfdbfe);
+      border-radius: 8px; margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .mobile-nav-user-avatar {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: var(--navy, #1B2B6B);
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; flex-shrink: 0;
+    }
+    .mobile-nav-user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .mobile-nav-user-avatar svg { width: 22px; height: 22px; color: #fff; }
+    .mobile-nav-user-name {
+      font-weight: 700; font-size: 0.9rem;
+      color: var(--navy, #1B2B6B);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .mobile-nav-user-sub { font-size: 0.75rem; color: var(--muted, #687693); margin-top: 1px; }
+    .mobile-nav-user-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+    .mobile-nav-user-btn {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 12px;
+      border: 1.5px solid var(--line, #dde3ef);
+      border-radius: 8px; background: transparent;
+      color: var(--ink, #1a2340);
+      font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; transition: background 0.18s;
+      font-family: inherit;
+    }
+    .mobile-nav-logout-btn { border-color: #fee2e2; color: #dc2626; background: #fff; }
+    .mobile-nav-logout-btn:hover { background: #fee2e2; }
+    .mobile-nav-footer {
+      padding: 14px 18px;
+      border-top: 1px solid var(--line, #dde3ef);
+      flex-shrink: 0; background: var(--surface, rgba(255,255,255,0.85));
+    }
+
+    
+    @media (max-width: 768px) {
+      
+      .mobile-menu-btn { display: flex !important; }
+
+      
+      .nav-list { display: none !important; }
+
+      
+      .topbar {
+        padding: 0 14px !important;
+        height: 56px !important;
+        gap: 8px !important;
+      }
+      .brand { margin-right: auto; }
+      .brand-logo { height: 32px !important; }
+
+      
+      .topbar #loginNavBtn { display: none !important; }
+      .topbar .user-badge { display: none !important; }
+      .topbar .user-menu-btn .chevron { display: none !important; }
+      .topbar .user-menu-btn {
+        padding: 3px !important;
+        border-radius: 50% !important;
+        gap: 0 !important;
+      }
+      #themeToggleBtn {
+        min-width: 36px !important;
+        width: 36px; height: 36px;
+        padding: 0 !important;
+        font-size: 1.1rem !important;
+      }
+
+      
+      main { padding: 18px 14px 90px !important; }
+
+      
+      .hero-band { padding: 32px 14px 26px !important; }
+      .hero-band h1 { font-size: 1.8rem !important; }
+      h1 { font-size: 1.9rem; }
+
+      
+      .tool-panel { padding: 18px 14px !important; }
+
+      
+      .form-grid,
+      .features-row,
+      .destination-grid,
+      .pop-dest-grid,
+      .admin-form,
+      .toolbar {
+        grid-template-columns: 1fr !important;
+      }
+      .budget-panel { grid-template-columns: 1fr 1fr !important; }
+      .rates-layout { grid-template-columns: 1fr !important; }
+      .profile-form { grid-template-columns: 1fr !important; }
+      .detail-main { grid-template-columns: 1fr !important; }
+      .detail-list { grid-template-columns: 1fr !important; }
+      .detail-extra-grid { grid-template-columns: 1fr !important; }
+      .community-layout { grid-template-columns: 1fr !important; gap: 14px !important; }
+      .comparison-grid { grid-template-columns: 1fr !important; }
+      .explore-grid { grid-template-columns: 1fr !important; }
+
+      
+      .community-categories { flex-direction: row !important; flex-wrap: wrap !important; gap: 6px !important; }
+      .cat-link {
+        flex: 0 0 auto !important;
+        padding: 7px 14px !important;
+        border: 1px solid var(--line) !important;
+        border-radius: 999px !important;
+        font-size: 0.85rem !important;
+      }
+
+      
+      #exploreForm { grid-template-columns: 1fr !important; }
+
+      
+      .footer-inner { grid-template-columns: 1fr 1fr !important; gap: 20px !important; }
+      .site-footer { padding: 36px 16px 24px !important; }
+
+      
+      .modal-overlay { padding: 0 !important; align-items: flex-end !important; }
+      .modal-content {
+        max-height: 92vh !important;
+        border-radius: 16px 16px 0 0 !important;
+        width: 100% !important; max-width: 100% !important;
+        padding: 22px 14px !important;
+      }
+
+      
+      .wayg-map-container { height: 350px !important; }
+      .map-toolbar { flex-direction: column !important; gap: 10px !important; }
+      .map-search-input { max-width: 100% !important; }
+
+      
+      .table-wrap { overflow-x: auto !important; }
+      table { min-width: 440px; }
+
+      
+      .converter-amount-row { flex-direction: column !important; gap: 10px !important; }
+      .from-select-sm { width: 100% !important; }
+
+      
+      .ai-assistant-widget { right: 14px !important; bottom: 20px !important; }
+      .ai-bubble-text { display: none !important; }
+      .ai-assistant-bubble {
+        width: 50px !important; height: 50px !important;
+        border-radius: 50% !important;
+        padding: 0 !important; gap: 0 !important;
+        min-height: unset !important;
+        justify-content: center !important;
+      }
+      .ai-assistant-prompt { display: none !important; }
+
+      
+      .result-action-bar { flex-direction: column !important; }
+      .result-action-bar .ghost-btn { width: 100% !important; }
+    }
+
+    @media (max-width: 480px) {
+      .topbar { padding: 0 10px !important; height: 52px !important; }
+      .brand-logo { height: 28px !important; }
+      .hero-band h1 { font-size: 1.45rem !important; }
+      h1 { font-size: 1.6rem; }
+      .footer-inner { grid-template-columns: 1fr !important; }
+      .budget-panel { grid-template-columns: 1fr !important; }
+      .auth-card { padding: 20px 14px !important; }
+      .tool-panel { padding: 14px 12px !important; }
+      .wayg-map-container { height: 280px !important; }
+    }
+  </style>
+  
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="firebase.config.js"></script>
+  <script src="firebase.js?v=3"></script>
+  
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script src="https://npmcdn.com/flatpickr/dist/l10n/tr.js"></script>
+</head>
+
+<body>
+  
+  <div id="pageLoader" class="page-transition-overlay is-faded">
+    <div class="loader-content">
+      <img src="assets/wayg-logo.svg" alt="Loading..." class="loader-logo" />
+      <div class="loader-bar"><span></span></div>
+    </div>
+  </div>
+
+  
+  <header class="topbar">
+    <a class="brand" href="#home" data-route="home" aria-label="WAYG ana sayfa">
+      <img class="brand-logo" src="assets/wayg-logo.svg" alt="WAYG - Where Are You Going" />
+    </a>
+
+    
+    <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="mobileNavOverlay">
+      <span></span><span></span><span></span>
+    </button>
+
+    <nav class="nav-list" aria-label="Ana menü">
+      <button class="nav-link" type="button" data-route="home">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          <polyline points="9 22 9 12 15 12 15 22" />
+        </svg>
+        Ana Sayfa
+      </button>
+      <button class="nav-link" type="button" data-route="multi-route">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="6" cy="19" r="3" />
+          <circle cx="18" cy="5" r="3" />
+          <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+        </svg>
+        Çoklu Rota
+      </button>
+      <button class="nav-link" type="button" data-route="budget">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+        </svg>
+        Bütçeme Göre
+      </button>
+      <button class="nav-link" type="button" data-route="explore">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+        </svg>
+        Keşfet
+      </button>
+      <button class="nav-link" type="button" data-route="map">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+          <line x1="8" y1="2" x2="8" y2="18" />
+          <line x1="16" y1="6" x2="16" y2="22" />
+        </svg>
+        Harita
+      </button>
+      <button class="nav-link" type="button" data-route="community">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+        Topluluk
+      </button>
+      <button class="nav-link" type="button" data-route="rates">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="1" x2="12" y2="23" />
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+          <polyline points="23 6 20 3 17 6" />
+          <polyline points="7 18 4 21 1 18" />
+        </svg>
+        Döviz Kurları
+      </button>
+    </nav>
+
+    <div class="account-actions">
+      <button id="langToggleBtn" class="lang-toggle-btn" aria-label="Dili değiştir / Change language" type="button">TR</button>
+      <button id="themeToggleBtn" class="theme-toggle-btn" aria-label="Karanlik temaya gec" type="button">
+        <span class="theme-toggle-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4.5"></circle>
+            <path d="M12 2.5v2.2M12 19.3v2.2M21.5 12h-2.2M4.7 12H2.5M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6M18.7 18.7l-1.6-1.6M6.9 6.9 5.3 5.3"></path>
+          </svg>
+        </span>
+      </button>
+
+      <div class="user-menu-wrapper auth-only">
+        <button id="userMenuBtn" class="user-menu-btn" type="button" aria-haspopup="true" aria-expanded="false">
+          <div class="user-avatar" id="userAvatarContainer">
+            <img id="headerAvatarImg" src="" alt="Avatar" class="is-hidden" />
+            <svg id="headerAvatarSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </div>
+          <span id="userBadge" class="user-badge"></span>
+          <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        <div id="userDropdown" class="user-dropdown is-hidden">
+          <a href="#profile" class="dropdown-item" data-route="profile">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            Profil Bilgilerim
+          </a>
+          <a href="#plans" class="dropdown-item" data-route="plans">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+              <polyline points="17 21 17 13 7 13 7 21" />
+              <polyline points="7 3 7 8 15 8" />
+            </svg>
+            Planlarım
+          </a>
+          <a href="#favorites" class="dropdown-item" data-route="favorites">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z" />
+            </svg>
+            Favorilerim
+          </a>
+          <a href="#moderation" class="dropdown-item admin-only" data-route="moderation">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+            Moderasyon
+          </a>
+          <div class="dropdown-divider"></div>
+          <button id="logoutBtn" class="dropdown-item text-danger" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            Çıkış
+          </button>
+        </div>
+      </div>
+
+      <button id="loginNavBtn" class="primary-btn guest-only" type="button" data-route="auth">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+        </svg>
+        Giriş Yap / Kayıt Ol
+      </button>
+    </div>
+  </header>
+
+  
+  <div id="mobileNavOverlay" class="mobile-nav-overlay" aria-hidden="true">
+    <div class="mobile-nav-drawer">
+      <div class="mobile-nav-header">
+        <img src="assets/wayg-logo.svg" alt="WAYG" class="mobile-nav-logo" />
+        <button id="mobileNavClose" class="mobile-nav-close" type="button" aria-label="Menüyü kapat">&times;</button>
+      </div>
+      <nav class="mobile-nav-links">
+        <button class="mobile-nav-link" type="button" data-route="home">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          Ana Sayfa
+        </button>
+        <button class="mobile-nav-link" type="button" data-route="multi-route">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="6" cy="19" r="3" />
+            <circle cx="18" cy="5" r="3" />
+            <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+          </svg>
+          Çoklu Rota
+        </button>
+        <button class="mobile-nav-link" type="button" data-route="budget">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          Bütçeme Göre
+        </button>
+        <button class="mobile-nav-link" type="button" data-route="explore">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+          Keşfet
+        </button>
+        <button class="mobile-nav-link" type="button" data-route="map">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+          Harita
+        </button>
+        <button class="mobile-nav-link" type="button" data-route="community">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Topluluk
+        </button>
+        <button class="mobile-nav-link" type="button" data-route="rates">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/><polyline points="23 6 20 3 17 6"/><polyline points="7 18 4 21 1 18"/></svg>
+          Döviz Kurları
+        </button>
+      </nav>
+
+      
+      <div class="mobile-nav-user-section auth-only">
+        <div class="mobile-nav-user-card" data-route="profile" type="button">
+          <div class="mobile-nav-user-avatar" id="mobileDrawerAvatarWrap">
+            <img id="mobileDrawerAvatarImg" src="" alt="Avatar" class="is-hidden" />
+            <svg id="mobileDrawerAvatarSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </div>
+          <div class="mobile-nav-user-info">
+            <div class="mobile-nav-user-name" id="mobileDrawerUserName">Kullanıcı</div>
+            <div class="mobile-nav-user-sub">Profilimi Gör â†’</div>
+          </div>
+        </div>
+        <div class="mobile-nav-user-actions">
+          <button class="mobile-nav-user-btn" type="button" data-route="profile">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            Profil
+          </button>
+          <button class="mobile-nav-user-btn" type="button" data-route="plans">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Planlarım
+          </button>
+          <button class="mobile-nav-user-btn" type="button" data-route="favorites">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+            Favorilerim
+          </button>
+        </div>
+        <button id="mobileLogoutBtn" class="mobile-nav-user-btn mobile-nav-logout-btn" type="button" style="width:100%;margin-top:4px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Çıkış Yap
+        </button>
+      </div>
+
+      
+      <div class="mobile-nav-footer guest-only">
+        <button id="loginNavBtnMobile" class="primary-btn" type="button" data-route="auth" style="width:100%;min-height:44px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+          Giriş Yap / Kayıt Ol
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <main>
+
+    
+    <section id="home" class="page is-active" aria-labelledby="homeTitle">
+
+      
+      <div class="hero-band">
+        <p style="color:var(--teal);font-weight:700;font-size:0.85rem;letter-spacing:1px;margin-bottom:12px;">WHERE ARE
+          YOU GOING</p>
+        <h1 id="homeTitle">Nereye Gidiyorsun?</h1>
+        <p>Seyahat maliyetinizi hesaplayın, bütçenize uygun destinasyonları keşfedin</p>
+
+
+        
+        <form id="calculatorForm" class="tool-panel" autocomplete="off"
+          style="max-width:960px;margin:0 auto;text-align:left;">
+          <div class="form-grid">
+            
+            <label>
+              Nereden
+              <div class="input-icon-wrap">
+                <span class="icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+                <select id="originCity" name="originCity">
+                  <option value="">Başlangıç noktası</option>
+                  <option value="İstanbul">İstanbul</option>
+                  <option value="Ankara">Ankara</option>
+                  <option value="İzmir">İzmir</option>
+                  <option value="Antalya">Antalya</option>
+                  <option value="Bursa">Bursa</option>
+                  <option value="Adana">Adana</option>
+                  <option value="Trabzon">Trabzon</option>
+                  <option value="Gaziantep">Gaziantep</option>
+                  <option value="Bakü">Bakü</option>
+                </select>
+              </div>
+            </label>
+
+            <label>
+              Nereye
+              <div class="input-icon-wrap">
+                <span class="icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></span>
+                <select id="destinationSelect" name="destination">
+                  <option value="">Gidilecek yer</option>
+                </select>
+              </div>
+            </label>
+
+            
+            <label>
+              Ulaşım
+              <div class="input-icon-wrap">
+                <span class="icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21 4 19 4c-2 0-4 2-4 2L8 8 3.8 6.2c-2-.8-2 2-2 2l7 4L5 16l-2 1 2 2 4-2 4 7s3.8 0 2-2l-3.8-7.2z"/></svg></span>
+                <select id="transportType" name="transport">
+                  <option value="plane">Uçak</option>
+                  <option value="bus">Otobüs</option>
+                  <option value="train">Tren</option>
+                </select>
+              </div>
+            </label>
+
+            
+            <label>
+              Yön
+              <div class="input-icon-wrap">
+                <span class="icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></span>
+                <select id="tripType" name="tripType">
+                  <option value="round">Gidiş-Dönüş</option>
+                  <option value="oneWay">Sadece Gidiş</option>
+                </select>
+              </div>
+            </label>
+
+            
+            <label>
+              Tarih(ler)
+              <div class="input-icon-wrap">
+                <span class="icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+                <input id="departureDate" name="departureDate" type="text" placeholder="Tarih seçin..." />
+              </div>
+            </label>
+
+            
+            <label>
+              Seyahat Süresi
+              <div class="input-icon-wrap">
+                <span class="icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+                <input id="tripDays" name="days" type="number" min="1" max="45" value="" placeholder="Kaç gün?"
+                  required />
+              </div>
+            </label>
+
+            
+            <label>
+              Kişi Sayısı
+              <div class="input-icon-wrap">
+                <span class="icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+                <input id="peopleCount" name="people" type="number" min="1" max="12" value="" placeholder="1 Kişi" />
+              </div>
+            </label>
+
+            
+            <label>
+              Seyahat Türü
+              <div class="input-icon-wrap">
+                <span class="icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></span>
+                <select id="travelStyle" name="style">
+                  <option value="economy">Ekonomik</option>
+                  <option value="standard">Orta seviye</option>
+                  <option value="luxury">Lüks</option>
+                </select>
+              </div>
+            </label>
+
+            
+            <label>
+              Sonuç Para Birimi
+              <div class="input-icon-wrap">
+                <span class="icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+                <select id="resultCurrency" name="resultCurrency">
+                  <option value="TRY">TRY - Türk Lirası</option>
+                  <option value="EUR">EUR - Euro</option>
+                  <option value="USD">USD - Dolar</option>
+                  <option value="GBP">GBP - Sterlin</option>
+                  <option value="JPY">JPY - Japon Yeni</option>
+                </select>
+              </div>
+            </label>
+          </div>
+
+          <button class="primary-btn calc-btn" type="submit">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            Maliyeti Hesapla
+          </button>
+        </form>
+      </div>
+
+      
+      <div class="result-area">
+        <section id="resultPanel" class="result-panel" aria-live="polite"></section>
+        <div id="resultActionBar" class="result-action-bar" style="display:none;">
+          <button id="saveCurrentPlanBtn" class="ghost-btn" type="button">Planı Kaydet</button>
+          <button id="editPlanBtn" class="ghost-btn" type="button">Plani Duzenle</button>
+          <button id="calendarPlanBtn" class="ghost-btn" type="button">Takvime Ekle</button>
+          <button id="planNotesBtn" class="ghost-btn" type="button">Gezi Notlari</button>
+          <button id="priceAlertBtn" class="ghost-btn" type="button">Fiyat Alarmi</button>
+          <button id="addToCompareBtn" class="ghost-btn compare-btn" type="button">Karşılaştırmaya Ekle</button>
+          <button id="shareResultBtn" class="ghost-btn" type="button">Paylaş / İndir</button>
+          <button id="goToCompareBtn" class="primary-btn" type="button" style="display:none; margin-left: auto;">Karşılaştırmayı Gör</button>
+        </div>
+      </div>
+
+      
+      <div id="comparisonSection" class="comparison-section" style="display:none;">
+        <div class="comparison-header">
+          <div>
+            <p class="eyebrow">Maliyet Karşılaştırması</p>
+            <h2>Destinasyonları Karşılaştır</h2>
+          </div>
+          <button id="clearCompareBtn" class="ghost-btn" type="button" style="align-self:center;">Temizle</button>
+        </div>
+        <div id="comparisonGrid" class="comparison-grid"></div>
+      </div>
+
+      
+
+
+      
+      <section class="section-band" aria-labelledby="featuredTitle">
+        <div class="section-heading">
+          <p class="eyebrow">Öne Çıkanlar</p>
+          <h2 id="featuredTitle">Hızlı destinasyon seçimi</h2>
+        </div>
+        <div id="featuredDestinations" class="destination-grid"></div>
+      </section>
+
+      <section class="section-band" aria-labelledby="personalizedTitle">
+        <div class="section-heading">
+          <p class="eyebrow">Sana Göre</p>
+          <h2 id="personalizedTitle">Kişisel rota önerileri</h2>
+        </div>
+        <div id="personalizedRecommendations" class="recommendation-grid"></div>
+      </section>
+
+      <section class="section-band trip-match-section" aria-labelledby="tripMatchTitle">
+        <div class="section-heading">
+          <p class="eyebrow">Mini Test</p>
+          <h2 id="tripMatchTitle">Bana uygun sehir bul</h2>
+        </div>
+        <div class="trip-match-panel">
+          <div>
+            <h3>5 soruda seyahat tarzini cikaralim</h3>
+            <p class="muted">Butce, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.</p>
+          </div>
+          <button id="openTripMatchBtn" class="primary-btn" type="button">Teste Basla</button>
+        </div>
+      </section>
+
+    </section>
+
+    
+    <section id="destinations" class="page" aria-labelledby="destinationsTitle">
+      <div class="section-heading" style="text-align:left;">
+        <p class="eyebrow">Destinasyonlar</p>
+        <h1 id="destinationsTitle">Gidilecek yerler listesi</h1>
+      </div>
+
+      <div class="toolbar">
+        <label class="search-field">
+          Arama
+          <input id="destinationSearch" type="search" placeholder="Paris, Japonya, müze..."
+            style="padding-left:14px;" />
+        </label>
+        <label>
+          Para birimi
+          <select id="currencyFilter">
+            <option value="all">Tümü</option>
+            <option value="EUR">EUR</option>
+            <option value="USD">USD</option>
+            <option value="JPY">JPY</option>
+            <option value="TRY">TRY</option>
+          </select>
+        </label>
+        <label>
+          Vize durumu
+          <select id="visaFilter">
+            <option value="all">Tumu</option>
+            <option value="domestic">Yurt ici</option>
+            <option value="visaFree">Vizesiz/Kolay</option>
+            <option value="schengen">Schengen</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="destinationsGrid" class="destination-grid"></div>
+      
+    </section>
+
+    
+    <section id="budget" class="page" aria-labelledby="budgetTitle">
+      <div class="section-heading" style="text-align:left;">
+        <p class="eyebrow">Bütçeye Göre Öneriler</p>
+        <h1 id="budgetTitle">Bütçene sığan rotaları bul</h1>
+      </div>
+
+      <form id="budgetForm" class="tool-panel budget-panel" autocomplete="off" style="margin-bottom:24px;">
+        <label>
+          Toplam bütçe
+          <input id="budgetAmount" type="number" min="1" step="500" value="65000" style="padding-left:14px;" />
+        </label>
+        <label>
+          Para birimi
+          <select id="budgetCurrency">
+            <option value="TRY">TRY</option>
+            <option value="EUR">EUR</option>
+            <option value="USD">USD</option>
+            <option value="GBP">GBP</option>
+            <option value="JPY">JPY</option>
+          </select>
+        </label>
+        <label>
+          Gün
+          <input id="budgetDays" type="number" min="1" max="45" value="5" style="padding-left:14px;" />
+        </label>
+        <label>
+          Kişi
+          <input id="budgetPeople" type="number" min="1" max="12" value="2" style="padding-left:14px;" />
+        </label>
+        <label>
+          Tür
+          <select id="budgetStyle">
+            <option value="economy">Ekonomik</option>
+            <option value="standard">Orta seviye</option>
+            <option value="luxury">Lüks</option>
+          </select>
+        </label>
+        <label style="align-self:end;">
+          <button class="primary-btn" type="submit" style="width:100%;min-height:48px;">Önerileri Listele</button>
+        </label>
+      </form>
+
+      <div id="budgetSummary" class="summary-strip"></div>
+      <div id="budgetResults" class="destination-grid"></div>
+    </section>
+
+    
+    <section id="map" class="page" aria-labelledby="mapTitle">
+      <div class="section-heading" style="text-align:left;">
+        <p class="eyebrow">Dünya Haritası</p>
+        <h1 id="mapTitle">Destinasyonları Haritada Keşfet</h1>
+      </div>
+      <div class="map-toolbar">
+        <input id="mapSearchInput" type="search" placeholder="Haritada şehir ara..." class="map-search-input" />
+        <div class="map-legend">
+          <span class="legend-dot legend-economy"></span> Ekonomik
+          <span class="legend-dot legend-standard"></span> Orta
+          <span class="legend-dot legend-luxury"></span> Lüks
+        </div>
+      </div>
+      <div id="waygMap" class="wayg-map-container"></div>
+      <div id="mapInfoPanel" class="map-info-panel" style="display:none;"></div>
+    </section>
+
+    
+    <section id="explore" class="page" aria-labelledby="exploreTitle">
+      <div class="section-heading" style="text-align:left;">
+        <p class="eyebrow">Dünyayı Keşfet</p>
+        <h1 id="exploreTitle">Şehirleri Canlı Verilerle Keşfet</h1>
+      </div>
+
+      <div class="tool-panel" style="margin-bottom:24px;">
+        <form id="exploreForm" class="toolbar" style="grid-template-columns: 1fr auto auto;">
+          <div class="search-field">
+            <label for="exploreCityInput">Şehir adı girin (Örn: Berlin, New York, Londra)</label>
+            <div class="input-icon-wrap">
+              <span class="icon" aria-hidden="true"></span>
+              <input id="exploreCityInput" type="text" placeholder="Hangi şehri merak ediyorsun?" autocomplete="off"
+                aria-autocomplete="list" aria-controls="exploreCitySuggestions" />
+              <div id="exploreCitySuggestions" class="explore-suggestions is-hidden" role="listbox"></div>
+            </div>
+          </div>
+          <div class="search-field">
+            <label for="exploreDateInput">Tarih Seçin (opsiyonel)</label>
+            <div class="input-icon-wrap">
+              <span class="icon" aria-hidden="true"></span>
+              <input id="exploreDateInput" type="month" />
+            </div>
+          </div>
+          <button class="primary-btn" type="submit"
+            style="min-height:48px; padding:0 24px; align-self:flex-end;">Keşfetmeye Başla</button>
+        </form>
+      </div>
+
+      <div id="exploreResults" class="explore-content">
+        <div class="empty-state">Henüz bir şehir aramadınız. Üstteki kutucuğa bir şehir yazarak başlayın!</div>
+      </div>
+    </section>
+
+    
+    <section id="rates" class="page" aria-labelledby="ratesTitle">
+      <div class="section-heading" style="text-align:left;">
+        <p class="eyebrow">Döviz Kurları</p>
+        <h1 id="ratesTitle">Seyahat masrafları için kur tablosu</h1>
+      </div>
+
+      <div id="ratesStatus" class="rates-status-bar"></div>
+
+      <div class="rates-layout">
+        <div class="tool-panel">
+          <div class="panel-heading">
+            <p class="eyebrow">Kur Çevirici</p>
+            <h2>Para Dönüştür</h2>
+          </div>
+          <form id="converterForm" class="converter-form" autocomplete="off">
+            <div class="converter-amount-row">
+              <label style="flex:1;">
+                Tutar
+                <input id="convertAmount" class="amount-input-lg" type="number" min="1" value="100"
+                  style="padding-left:14px;" />
+              </label>
+              <div class="converter-from-wrap">
+                <select id="convertFrom" class="from-select-sm">
+                  <option value="EUR">EUR</option>
+                  <option value="USD">USD</option>
+                  <option value="GBP">GBP</option>
+                  <option value="JPY">JPY</option>
+                  <option value="TRY" selected>TRY</option>
+                </select>
+              </div>
+            </div>
+            <label>
+              Hedef Para Birimi
+              <select id="convertTo">
+                <option value="EUR" selected>EUR - Euro</option>
+                <option value="USD">USD - Dolar</option>
+                <option value="GBP">GBP - Sterlin</option>
+                <option value="JPY">JPY - Japon Yeni</option>
+                <option value="TRY">TRY - Türk Lirası</option>
+              </select>
+            </label>
+            <button class="primary-btn" type="submit" style="width:100%;">Çevir</button>
+          </form>
+          <div id="converterResult" class="converter-result-box"></div>
+
+          
+          <div class="conversion-history-wrap" id="conversionHistoryWrap" style="display:none;">
+            <div class="conversion-history-header">
+              <span>Son Çevirmeler</span>
+              <button id="clearHistoryBtn" type="button" class="history-clear-btn">Temizle</button>
+            </div>
+            <ul id="conversionHistoryList" class="conversion-history-list"></ul>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Para birimi</th>
+                <th>TRY karşılığı</th>
+              </tr>
+            </thead>
+            <tbody id="ratesTable"></tbody>
+          </table>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    
+    <section id="multi-route" class="page" aria-labelledby="multiRouteTitle">
+      <div class="section-heading" style="text-align:left;">
+        <p class="eyebrow">Çoklu Rota</p>
+        <h1 id="multiRouteTitle">Çoklu Rota & Interrail Planlayıcı</h1>
+        <p class="muted">Birden fazla destinasyonu sırasıyla ekleyin, seyahatinizin toplam bütçesini ve haritasını çıkarın.</p>
+      </div>
+
+      <div class="multi-route-layout">
+        <!-- Sol Kontrol Paneli -->
+        <div class="tool-panel multi-route-config">
+          <div class="panel-heading">
+            <p class="eyebrow">Rota Oluşturucu</p>
+            <h2>Durakları ve Detayları Belirleyin</h2>
+          </div>
+
+          <form id="multiRouteForm" autocomplete="off" style="display:flex; flex-direction:column; gap:16px;">
+            <div class="stops-container">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <label style="font-weight:700; margin:0; display:block;">Seyahat Durakları</label>
+                <button id="clearAllStopsBtn" class="clear-stops-btn" type="button">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:3px; vertical-align:middle;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  Temizle
+                </button>
+              </div>
+
+              <div class="stops-timeline-wrapper">
+                <!-- Başlangıç Noktası (Sabit Node) -->
+                <div class="stop-row origin-row">
+                  <div class="stop-row-badge origin-badge">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                  </div>
+                  <div class="stop-item origin-item">
+                    <div class="stop-details">
+                      <span class="stop-label">Başlangıç Noktası (Nereden)</span>
+                      <select id="multiRouteOrigin" required style="width:100%; margin-top:4px;">
+                        <!-- JS ile dolacak -->
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="multiRouteStopsList" class="stops-list">
+                  <!-- Dinamik durak kartları buraya gelecek -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Yeni Durak Ekleme Alanı -->
+            <div class="add-stop-box" style="border:1.5px dashed var(--line); border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+              <span style="font-size:0.85rem; font-weight:700; color:var(--navy);">+ Yeni Durak Ekle</span>
+              <div style="display:grid; grid-template-columns:1fr auto; gap:8px;">
+                <select id="multiRouteAddSelect">
+                  <!-- JS ile dolacak -->
+                </select>
+                <button id="multiRouteAddBtn" class="primary-btn" type="button" style="min-height:unset; padding:0 14px;">Ekle</button>
+              </div>
+            </div>
+
+            <div class="form-grid" style="grid-template-columns:1fr 1fr; gap:12px; margin-top:8px;">
+              <label>
+                Seyahat Stili
+                <select id="multiRouteStyle">
+                  <option value="economy">Ekonomik</option>
+                  <option value="standard" selected>Orta seviye</option>
+                  <option value="luxury">Lüks</option>
+                </select>
+              </label>
+
+              <label>
+                Kişi Sayısı
+                <input id="multiRoutePeople" type="number" min="1" max="12" value="1" />
+              </label>
+            </div>
+
+            <label>
+              Sonuç Para Birimi
+              <select id="multiRouteCurrency">
+                <option value="TRY">TRY - Türk Lirası</option>
+                <option value="EUR">EUR - Euro</option>
+                <option value="USD">USD - Dolar</option>
+                <option value="GBP">GBP - Sterlin</option>
+                <option value="JPY">JPY - Japon Yeni</option>
+              </select>
+            </label>
+
+            <button class="primary-btn" type="submit" style="width:100%; margin-top:8px; min-height:48px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              Rotayı Hesapla
+            </button>
+          </form>
+        </div>
+
+        <!-- Sağ Harita ve Sonuç Paneli -->
+        <div class="multi-route-results-area" style="display:flex; flex-direction:column; gap:20px;">
+          <!-- Harita -->
+          <div class="map-card" style="position:relative; border-radius:12px; overflow:hidden; border:1px solid var(--line); box-shadow:0 4px 20px rgba(0,0,0,0.05);">
+            <div id="multiRouteMap" style="height:380px; width:100%; z-index:1;"></div>
+            <div class="route-map-label" style="position:absolute; top:10px; right:10px; z-index:10; background:rgba(255,255,255,0.9); padding:6px 12px; border-radius:6px; font-size:0.75rem; font-weight:700; color:var(--navy); border:1px solid var(--line); pointer-events:none;">
+              Rota Haritası
+            </div>
+          </div>
+
+          <!-- Sonuç Detayı -->
+          <div id="multiRouteResultsPanel" class="result-panel" style="display:none; padding:20px; border-radius:12px; background:var(--surface); border:1.5px solid var(--line);">
+            <!-- Dinamik JS içeriği -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    
+    <section id="profile" class="page" aria-labelledby="profileTitle">
+      <div class="section-heading" style="text-align:left;">
+        <p class="eyebrow">Hesabım</p>
+        <h1 id="profileTitle">Profil Bilgilerim</h1>
+      </div>
+      <div id="profilePanel" class="profile-panel"></div>
+    </section>
+
+    
+    <section id="plans" class="page" aria-labelledby="plansTitle">
+      <div class="section-heading" style="text-align:left;">
+        <p class="eyebrow">Kaydedilenler</p>
+        <h1 id="plansTitle">Planlarım </h1>
+      </div>
+      <div id="savedPlans" class="plan-list"></div>
+    </section>
+
+    <section id="favorites" class="page" aria-labelledby="favoritesTitle">
+      <div class="section-heading" style="text-align:left;">
+        <p class="eyebrow">Favoriler</p>
+        <h1 id="favoritesTitle">Favorilerim</h1>
+      </div>
+      <div id="savedFavorites" class="destination-grid"></div>
+    </section>
+
+    
+    <section id="community" class="page" aria-labelledby="communityTitle">
+      <div class="section-heading" style="text-align:left;">
+        <p class="eyebrow">Forum</p>
+        <h1 id="communityTitle">Seyahat Topluluğu</h1>
+        <p class="muted">Bilgi paylaş, sorularını sor, diğer gezginlerle tanış.</p>
+      </div>
+
+      <div class="community-layout">
+        <aside class="community-sidebar">
+          <button id="newTopicBtn" class="primary-btn" style="width:100%; margin-bottom:16px;">+ Yeni Başlık Aç</button>
+          <div class="community-categories">
+            <h4>Kategoriler</h4>
+            <button class="cat-link is-active" data-cat="all">Hepsi</button>
+            <button class="cat-link" data-cat="vize">Vize & Pasaport</button>
+            <button class="cat-link" data-cat="konaklama">Konaklama</button>
+            <button class="cat-link" data-cat="ulasim">Ulaşım</button>
+            <button class="cat-link" data-cat="oneriler">Tavsiyeler</button>
+          </div>
+
+        </aside>
+
+        <main class="community-feed">
+          <div id="topicList" class="topic-list">
+            <div class="loading-shimmer" style="height:120px; margin-bottom:12px;"></div>
+            <div class="loading-shimmer" style="height:120px; margin-bottom:12px;"></div>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    
+    <div id="aiAssistantWidget" class="ai-assistant-widget" aria-live="polite">
+      <button id="aiAssistantToggle" class="ai-assistant-bubble" type="button" aria-expanded="false"
+        aria-controls="aiAssistantPanel">
+        <span class="ai-bubble-icon">
+          <img src="assets/wayg-logo.svg" alt="" />
+        </span>
+        <span class="ai-bubble-text">WAYG AI</span>
+      </button>
+      <button id="aiAssistantPrompt" class="ai-assistant-prompt" type="button">
+        AI asistanınız burada
+      </button>
+
+      <section id="aiAssistantPanel" class="ai-assistant-panel is-hidden" aria-label="WAYG AI Asistan">
+        <div class="ai-panel-header">
+          <div class="ai-panel-header-info">
+            <span class="ai-panel-logo"><img src="assets/wayg-logo.svg" alt="" /></span>
+            <div>
+              <strong>WAYG AI</strong>
+              <span>Seyahat asistanın</span>
+            </div>
+          </div>
+          <div class="ai-panel-header-actions">
+            <button id="aiAssistantExpand" class="ai-panel-expand" type="button" aria-label="Paneli büyüt" title="Büyüt / Küçült">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/>
+                <line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>
+              </svg>
+            </button>
+            <button id="aiAssistantClose" class="ai-panel-close" type="button" aria-label="AI asistanı kapat">&times;</button>
+          </div>
+        </div>
+
+        
+        <div id="aiAssistantAnswer" class="ai-chat-messages">
+          <div class="ai-chat-welcome">
+            <span>👋</span>
+            <p>Merhaba! Seyahat rotası, bütçe, vize veya konaklama hakkında bir şeyler sorabilirsin.</p>
+          </div>
+        </div>
+
+        
+        <form id="aiAssistantForm" class="ai-panel-input-bar" autocomplete="off">
+          <textarea id="aiQuestionInput" name="question" rows="1" maxlength="500"
+            placeholder="Bir şey sor..."></textarea>
+          <button class="ai-send-btn" type="submit" aria-label="Gönder">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </button>
+        </form>
+
+        
+        <div class="ai-panel-resize-handle" id="aiPanelResizeHandle" title="Boyutlandır">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+            <path d="M9 1L1 9M9 5L5 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </section>
+    </div>
+
+    <section id="admin" class="page" aria-labelledby="adminTitle">
+      <div class="section-heading" style="text-align:left;">
+        <p class="eyebrow">Yönetici Paneli</p>
+        <h1 id="adminTitle">Destinasyon ve maliyet verileri</h1>
+      </div>
+
+      <form id="adminDestinationForm" class="tool-panel admin-form" autocomplete="off">
+        <input id="adminDestinationId" type="hidden" />
+        <label>Şehir <input id="adminCity" required style="padding-left:14px;" /></label>
+        <label>Ülke <input id="adminCountry" required style="padding-left:14px;" /></label>
+        <label>
+          Para birimi
+          <select id="adminCurrency">
+            <option value="EUR">EUR</option>
+            <option value="USD">USD</option>
+            <option value="JPY">JPY</option>
+            <option value="TRY">TRY</option>
+          </select>
+        </label>
+        <label>Uçak <input id="adminPlane" type="number" min="0" required style="padding-left:14px;" /></label>
+        <label>Otobüs <input id="adminBus" type="number" min="0" required style="padding-left:14px;" /></label>
+        <label>Tren <input id="adminTrain" type="number" min="0" required style="padding-left:14px;" /></label>
+        <label>Ekonomik konaklama <input id="adminStayEconomy" type="number" min="0" required
+            style="padding-left:14px;" /></label>
+        <label>Orta konaklama <input id="adminStayStandard" type="number" min="0" required
+            style="padding-left:14px;" /></label>
+        <label>Lüks konaklama <input id="adminStayLuxury" type="number" min="0" required
+            style="padding-left:14px;" /></label>
+        <label>Günlük yemek <input id="adminFood" type="number" min="0" required style="padding-left:14px;" /></label>
+        <label>Şehir içi <input id="adminLocal" type="number" min="0" required style="padding-left:14px;" /></label>
+        <label>Ekstra <input id="adminExtra" type="number" min="0" required style="padding-left:14px;" /></label>
+        <label class="wide-field">
+          Kısa açıklama
+          <textarea id="adminSummary" rows="3" required></textarea>
+        </label>
+        <div class="action-row wide-field">
+          <button class="primary-btn" type="submit">Kaydet</button>
+          <button id="adminResetBtn" class="ghost-btn" type="button">Formu Temizle</button>
+        </div>
+      </form>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Destinasyon</th>
+              <th>Uçak</th>
+              <th>Konaklama</th>
+              <th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="adminTable"></tbody>
+        </table>
+      </div>
+
+      
+    </section>
+
+    <section id="moderation" class="page" aria-labelledby="moderationTitle">
+      <div class="section-heading" style="text-align:left;">
+        <p class="eyebrow">Yönetim</p>
+        <h1 id="moderationTitle">Moderasyon</h1>
+      </div>
+      <div class="tool-panel">
+        <div id="moderationList" class="mini-list">
+          <p class="muted">Yükleniyor...</p>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    
+    <section id="auth" class="page" aria-labelledby="authTitle">
+
+      <div class="auth-card-wrap">
+        <div class="auth-card tool-panel">
+
+          
+          <div class="auth-card-header">
+            <img src="assets/wayg-logo.svg" alt="WAYG" class="auth-logo" />
+            <p class="auth-subtitle">Planlarını kaydet, rotalarını yönet</p>
+          </div>
+
+          
+          <div class="auth-tabs" role="tablist">
+            <button class="auth-tab is-active" type="button" data-auth-tab="login" role="tab">Giriş Yap</button>
+            <button class="auth-tab" type="button" data-auth-tab="register" role="tab">Kayıt Ol</button>
+          </div>
+
+          
+          <form id="loginForm" class="auth-form" autocomplete="off" data-auth-panel="login">
+            <label>E-posta <input id="loginEmail" type="email" placeholder="ornek@mail.com" required
+                style="padding-left:14px;" /></label>
+            <label>Şifre <input id="loginPassword" type="password" placeholder="******" required
+                style="padding-left:14px;" /></label>
+            <div class="auth-extra-row">
+              <label class="checkbox-label">
+                <input type="checkbox" id="rememberMe" />
+                Beni hatırla
+              </label>
+              <button type="button" class="forgot-password-link" id="forgotPasswordBtn">Şifremi unuttum</button>
+            </div>
+            <button class="primary-btn" type="submit" style="width:100%;min-height:48px;">Giriş Yap</button>
+
+          </form>
+
+          <form id="forgotPasswordForm" class="auth-form is-hidden" autocomplete="off" data-auth-panel="forgot-password">
+            <div style="text-align: center; margin-bottom: 8px;">
+              <h3 style="font-size: 1.15rem; color: var(--navy); margin-bottom: 6px;">Şifremi Unuttum</h3>
+              <p class="muted" style="font-size: 0.85rem; line-height: 1.4;">Şifrenizi sıfırlamak için e-posta adresinizi girin. Size bir sıfırlama bağlantısı göndereceğiz.</p>
+            </div>
+            <label>E-posta <input id="forgotPasswordEmail" type="email" placeholder="ornek@mail.com" required
+                style="padding-left:14px;" /></label>
+            <button class="primary-btn" type="submit" style="width:100%;min-height:48px;">Sıfırlama Bağlantısı Gönder</button>
+            <button class="ghost-btn" id="backToLoginBtn" type="button" style="width:100%;min-height:44px; margin-top: 4px;">Giriş Yap Ekranına Dön</button>
+          </form>
+
+          <form id="confirmResetPasswordForm" class="auth-form is-hidden" autocomplete="off" data-auth-panel="confirm-reset-password">
+            <div style="text-align: center; margin-bottom: 8px;">
+              <h3 style="font-size: 1.15rem; color: var(--navy); margin-bottom: 6px;">Yeni Şifre Belirle</h3>
+              <p class="muted" style="font-size: 0.85rem; line-height: 1.4;">Lütfen hesabınız için yeni bir şifre girin.</p>
+            </div>
+            <input type="hidden" id="resetOobCode" />
+            <label>Yeni Şifre <input id="newPasswordInput" type="password" placeholder="En az 6 karakter" minlength="6" required
+                style="padding-left:14px;" /></label>
+            <label>Yeni Şifre (Tekrar) <input id="newPasswordConfirmInput" type="password" placeholder="En az 6 karakter" minlength="6" required
+                style="padding-left:14px;" /></label>
+            <button class="primary-btn" type="submit" style="width:100%;min-height:48px;">Şifreyi Güncelle</button>
+          </form>
+
+          
+          <form id="registerForm" class="auth-form is-hidden" autocomplete="off" data-auth-panel="register">
+            <label>Ad Soyad <input id="registerName" placeholder="Adınız Soyadınız" required
+                style="padding-left:14px;" /></label>
+            <label>E-posta <input id="registerEmail" type="email" placeholder="ornek@mail.com" required
+                style="padding-left:14px;" /></label>
+            <label>Şifre <input id="registerPassword" type="password" placeholder="En az 4 karakter" minlength="4"
+                required style="padding-left:14px;" /></label>
+            <button class="primary-btn" type="submit" style="width:100%;min-height:48px;">Kayıt Ol</button>
+          </form>
+
+        </div>
+      </div>
+    </section>
+
+    
+    <section id="about" class="page content-page" aria-labelledby="aboutTitle">
+      <p class="eyebrow">Hakkımızda</p>
+      <h1 id="aboutTitle" style="margin:8px 0 16px;">WAYG seyahat öncesi bütçe belirsizliğini azaltır.</h1>
+      <p>
+        Sistem; ulaşım, konaklama, yeme-içme, şehir içi ulaşım ve ek masrafları
+        tek hesapta birleştirir. Ziyaretçiler hızlı hesaplama yapabilir,
+        üyeler planlarını saklayabilir, yöneticiler ise maliyet verilerini güncel tutabilir.
+      </p>
+    </section>
+
+    
+    <section id="help" class="page content-page" aria-labelledby="helpTitle">
+      <p class="eyebrow">Yardım / SSS</p>
+      <h1 id="helpTitle" style="margin:8px 0 24px;">Sıkça Sorulan Sorular</h1>
+      <div class="faq-container" style="display: grid; gap: 16px; margin-top: 16px;">
+        <details open class="faq-item">
+          <summary>WAYG (Where Are You Going) nedir ve bana nasıl yardımcı olur?</summary>
+          <p>WAYG, seyahat planlaması yaparken karşılaşabileceğiniz bütçe belirsizliklerini en aza indirmeyi amaçlayan akıllı bir seyahat bütçesi hesaplama ve asistanlık platformudur. Gitmek istediğiniz şehirleri seçerek ulaşım (uçak, otobüs, tren), konaklama (ekonomik, standart, lüks), yeme-içme ve günlük harcamaları içeren detaylı bütçe tahminlerine anında ulaşabilirsiniz.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Seyahat maliyetleri ve döviz kurları güncel mi?</summary>
+          <p>Evet, platformumuzdaki döviz kurları canlı finansal API'ler aracılığıyla sürekli güncellenmektedir. Şehirlerin konaklama, ulaşım ve yeme-içme bütçeleri ise veri tabanımızda yer alan ortalama fiyatlar üzerinden hesaplanır ve yöneticilerimiz tarafından düzenli olarak güncellenir. Ancak fiyatlar seyahat edeceğiniz sezona, enflasyona ve anlık değişikliklere bağlı olarak farklılık gösterebilir.</p>
+        </details>
+        <details class="faq-item">
+          <summary>"Bütçeye Göre Öneriler" aracı nasıl çalışıyor?</summary>
+          <p>Toplam bütçenizi, seyahat sürenizi, kişi sayısını ve tercih ettiğiniz seyahat tarzını (ekonomik, standart veya lüks) girerek bu bütçeye uygun olarak seyahat edebileceğiniz tüm alternatif rotaları tek tıkla listeleyebilirsiniz. Sistem, bütçenizi aşmayacak en uygun destinasyonları karşınıza getirir.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Oluşturduğum planları ve rotaları nasıl kaydedebilirim?</summary>
+          <p>Eğer üye girişi yapmadıysanız, oluşturduğunuz planlar geçici olarak tarayıcınızın belleğine (localStorage) kaydedilir. Ancak planlarınızın kaybolmaması ve dilediğiniz cihazdan erişebilmek için ücretsiz olarak üye olabilir, beğendiğiniz rotaları favorilerinize ekleyebilir ve geçmiş planlarınızı profilinizde güvenle saklayabilirsiniz.</p>
+        </details>
+        <details class="faq-item">
+          <summary>WAYG AI Asistanı nedir ve nasıl kullanabilirim?</summary>
+          <p>WAYG AI, seyahatinizle ilgili her konuda size rehberlik eden yapay zeka tabanlı bir asistandır. Sağ alttaki chat balonuna tıklayarak vize gereksinimleri, şehirlerin gezilecek yerleri, gizli kalmış lezzet durakları veya hava durumu gibi aklınıza gelen her türlü seyahat sorusunu sorabilirsiniz.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Forumda nasıl paylaşım yapabilirim ve moderasyon süreci nasıl işler?</summary>
+          <p>Üye girişi yaptıktan sonra Forum sekmesinden Vize, Konaklama, Ulaşım veya Tavsiyeler kategorilerinde yeni bir başlık açabilir ya da mevcut başlıkları yanıtlayabilirsiniz. Topluluk güvenliği için paylaştığınız metinler ve yüklediğiniz görseller yapay zeka destekli moderasyon süzgecinden geçtikten sonra moderatör onayına sunulur ve onaylandığında yayına alınır.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Destinasyon Karşılaştırma özelliği nasıl çalışır?</summary>
+          <p>Bütçe hesaplama sonuçlarında yer alan "Karşılaştırmaya Ekle" butonuna tıklayarak farklı şehirleri listeye ekleyebilirsiniz. Ardından "Karşılaştırmayı Gör" butonuna basarak seyahat masraflarını (konaklama, ulaşım, günlük yemek) yan yana görsel grafik ve tablolarla karşılaştırabilirsiniz.</p>
+        </details>
+      </div>
+    </section>
+
+    
+    <section id="contact" class="page content-page" aria-labelledby="contactTitle">
+      <p class="eyebrow">İletişim</p>
+      <h1 id="contactTitle" style="margin:8px 0 24px;">Görüş ve öneri formu</h1>
+      <form id="contactForm" class="tool-panel contact-form" autocomplete="off" style="max-width:580px;">
+        <div style="display:grid;gap:14px;">
+          <label>Ad Soyad <input id="contactName" required style="padding-left:14px;" /></label>
+          <label>E-posta <input id="contactEmail" type="email" required style="padding-left:14px;" /></label>
+          <label>Mesaj <textarea id="contactMessage" rows="5" required></textarea></label>
+          <button class="primary-btn" type="submit" style="min-height:48px;">Gönder</button>
+        </div>
+      </form>
+      <p id="contactStatus" class="form-status" role="status"></p>
+    </section>
+
+  </main>
+
+  
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>WAYG Hakkında</h4>
+        <ul>
+          <li><a href="#" data-route="about">Hakkımızda</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Özellikler</h4>
+        <ul>
+          <li><a href="#" data-route="home">Maliyet Hesaplama</a></li>
+          <li><a href="#" data-route="budget">Bütçeye Göre Öneriler</a></li>
+          <li><a href="#" data-route="rates">Döviz Kurları</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Destek</h4>
+        <ul>
+          <li><a href="#" data-route="help">Yardım / SSS</a></li>
+          <li><a href="#" data-route="contact">İletişim</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 WAYG - Where Are You Going. Tüm hakları saklıdır.</span>
+      <img src="assets/wayg-logo.svg" alt="WAYG" style="height:28px;filter:brightness(0) invert(1);opacity:0.5;" />
+    </div>
+  </footer>
+
+  <div id="destinationModal" class="modal-overlay is-hidden" aria-modal="true" role="dialog">
+    <div class="modal-content">
+      <button id="modalCloseBtn" class="modal-close" aria-label="Kapat">&times;</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    document.querySelectorAll('.style-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.style-tab').forEach(b => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        const sel = document.getElementById('travelStyle');
+        if (sel) sel.value = btn.dataset.style;
+      });
+    });
+  </script>
+  
+  
+  <div id="imageViewerModal" class="modal-overlay is-hidden" aria-modal="true" role="dialog" style="z-index: 10000; background: rgba(0,0,0,0.85); align-items: center; justify-content: center; flex-direction: column; padding: 20px;">
+    <button id="imageViewerClose" type="button" style="position: absolute; top: 20px; right: 20px; background: none; border: none; color: white; font-size: 2.5rem; cursor: pointer; line-height: 1;">&times;</button>
+    <img id="imageViewerImg" src="" alt="Büyük Fotoğraf" style="max-width: 100%; max-height: 90vh; object-fit: contain; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);" />
+  </div>
+
+  <script src="app.js?v=34"></script>
+  <script>
+    (function () {
+      const overlay   = document.getElementById('mobileNavOverlay');
+      const menuBtn   = document.getElementById('mobileMenuBtn');
+      const closeBtn  = document.getElementById('mobileNavClose');
+
+      function openMenu() {
+        overlay.classList.add('is-open');
+        overlay.setAttribute('aria-hidden', 'false');
+        menuBtn.classList.add('is-open');
+        menuBtn.setAttribute('aria-expanded', 'true');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeMenu() {
+        overlay.classList.remove('is-open');
+        overlay.setAttribute('aria-hidden', 'true');
+        menuBtn.classList.remove('is-open');
+        menuBtn.setAttribute('aria-expanded', 'false');
+        document.body.style.overflow = '';
+      }
+
+      if (menuBtn)  menuBtn.addEventListener('click', openMenu);
+      if (closeBtn) closeBtn.addEventListener('click', closeMenu);
+
+      if (overlay) {
+        overlay.addEventListener('click', function (e) {
+          if (e.target === overlay) closeMenu();
+        });
+      }
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeMenu();
+      });
+
+      document.querySelectorAll('.mobile-nav-link').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          closeMenu();
+          document.querySelectorAll('.mobile-nav-link').forEach(function (b) {
+            b.classList.remove('is-active');
+          });
+          btn.classList.add('is-active');
+        });
+      });
+
+      var observer = new MutationObserver(function () {
+        var activeDesktop = document.querySelector('.nav-link.is-active');
+        var activeRoute = activeDesktop ? activeDesktop.dataset.route : null;
+        document.querySelectorAll('.mobile-nav-link').forEach(function (b) {
+          b.classList.toggle('is-active', b.dataset.route === activeRoute);
+        });
+      });
+
+      var navList = document.querySelector('.nav-list');
+      if (navList) observer.observe(navList, { attributes: true, subtree: true, attributeFilter: ['class'] });
+
+      document.querySelectorAll('.mobile-nav-user-btn, .mobile-nav-user-card').forEach(function (btn) {
+        btn.addEventListener('click', closeMenu);
+      });
+
+      var mobileLogoutBtn = document.getElementById('mobileLogoutBtn');
+      if (mobileLogoutBtn) {
+        mobileLogoutBtn.addEventListener('click', function () {
+          closeMenu();
+          var desktopLogout = document.getElementById('logoutBtn');
+          if (desktopLogout) desktopLogout.click();
+        });
+      }
+
+      function syncDrawerUser() {
+        var nameEl      = document.getElementById('mobileDrawerUserName');
+        var badgeEl     = document.getElementById('userBadge');
+        var drawerImg   = document.getElementById('mobileDrawerAvatarImg');
+        var drawerSvg   = document.getElementById('mobileDrawerAvatarSvg');
+        var headerImg   = document.getElementById('headerAvatarImg');
+
+        if (nameEl && badgeEl) {
+          var name = badgeEl.textContent.trim();
+          nameEl.textContent = name || 'Kullanıcı';
+        }
+
+        if (drawerImg && headerImg && headerImg.src && !headerImg.classList.contains('is-hidden')) {
+          drawerImg.src = headerImg.src;
+          drawerImg.classList.remove('is-hidden');
+          if (drawerSvg) drawerSvg.style.display = 'none';
+        } else {
+          if (drawerImg) drawerImg.classList.add('is-hidden');
+          if (drawerSvg) drawerSvg.style.display = '';
+        }
+      }
+
+      var badgeEl = document.getElementById('userBadge');
+      if (badgeEl) {
+        var badgeObserver = new MutationObserver(syncDrawerUser);
+        badgeObserver.observe(badgeEl, { childList: true, characterData: true, subtree: true });
+      }
+      var headerImg = document.getElementById('headerAvatarImg');
+      if (headerImg) {
+        var avatarObserver = new MutationObserver(syncDrawerUser);
+        avatarObserver.observe(headerImg, { attributes: true, attributeFilter: ['src', 'class'] });
+      }
+
+      syncDrawerUser();
+    })();
+  </script>
+</body>
+
+</html>

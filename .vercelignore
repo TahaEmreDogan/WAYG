@@ -1,0 +1,15 @@
+.firebase
+.vercel
+.env
+.env.local
+.env.*.local
+functions/.env
+firebase.config.js
+functions/node_modules
+node_modules
+firebase-debug.log*
+firebase-debug.*.log
+npm-debug.log*
+scratch
+worker/.dev.vars
+worker/.wrangler

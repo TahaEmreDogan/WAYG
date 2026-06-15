@@ -1,0 +1,22 @@
+<svg width="760" height="520" viewBox="0 0 760 520" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">WAYG rota haritası</title>
+  <desc id="desc">Harita, seyahat çantası, biletler ve rota çizgileri.</desc>
+  <rect width="760" height="520" rx="8" fill="#E9F4F1"/>
+  <path d="M0 371C109 318 173 398 263 350C337 311 360 221 452 211C558 199 607 303 760 246V520H0V371Z" fill="#CFE7DF"/>
+  <path d="M62 128C142 93 216 99 287 147C352 191 397 201 461 174C528 146 607 142 697 182" stroke="#1E6B66" stroke-width="8" stroke-linecap="round" stroke-dasharray="18 20"/>
+  <circle cx="64" cy="128" r="21" fill="#E95745"/>
+  <circle cx="697" cy="182" r="21" fill="#E95745"/>
+  <path d="M252 297H504C528 297 548 317 548 341V411C548 435 528 455 504 455H252C228 455 208 435 208 411V341C208 317 228 297 252 297Z" fill="#174346"/>
+  <path d="M306 297V275C306 252 325 233 348 233H408C431 233 450 252 450 275V297" stroke="#174346" stroke-width="24" stroke-linecap="round"/>
+  <rect x="244" y="336" width="268" height="80" rx="8" fill="#F8C84C"/>
+  <path d="M244 376H512" stroke="#174346" stroke-width="8"/>
+  <rect x="282" y="333" width="42" height="86" rx="6" fill="#E95745"/>
+  <rect x="436" y="333" width="42" height="86" rx="6" fill="#E95745"/>
+  <path d="M107 282L168 254L211 284L147 316L107 282Z" fill="#FFFFFF" stroke="#174346" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M142 274L167 293" stroke="#E95745" stroke-width="7" stroke-linecap="round"/>
+  <path d="M586 86L641 63L687 96L631 119L586 86Z" fill="#FFFFFF" stroke="#174346" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M620 82L646 100" stroke="#E95745" stroke-width="7" stroke-linecap="round"/>
+  <path d="M91 407H147" stroke="#174346" stroke-width="10" stroke-linecap="round"/>
+  <path d="M604 393H690" stroke="#174346" stroke-width="10" stroke-linecap="round"/>
+  <path d="M570 425H664" stroke="#174346" stroke-width="10" stroke-linecap="round"/>
+</svg>
