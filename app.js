@@ -10207,8 +10207,8 @@ function syncAiPlannerText(lang = state.lang) {
     const isEn = lang === "en";
     const textMap = {
         '[data-ai-planner-nav]': isEn ? "AI Planner" : "AI Planlayıcı",
-        '[aria-labelledby="aiPlannerTitle"] .eyebrow': isEn ? "AI Planner" : "AI Planlayıcı",
-        '#aiPlannerTitle': isEn ? "Draft a route in minutes" : "Dakikalar içinde rota taslağı",
+        '[aria-labelledby="aiPlannerTitle"] .eyebrow': isEn ? "New Feature" : "Yeni Özellik",
+        '#aiPlannerTitle': isEn ? "AI Planner" : "AI Planlayıcı",
         '#aiPlannerForm button[type="submit"]': isEn ? "Create Draft Plan" : "Plan Taslağı Oluştur",
         '#aiPlannerResult.empty-state': isEn ? "Choose a destination and create your draft plan." : "Bir destinasyon seçip plan taslağını oluşturun."
     };
