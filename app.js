@@ -2566,6 +2566,65 @@ const qs = (selector, scope = document) => scope.querySelector(selector);
 
 const qsa = (selector, scope = document) => [ ...scope.querySelectorAll(selector) ];
 
+function moveAiPlannerUp() {
+    const planner = qs(".ai-planner-section");
+    const featured = qs('[aria-labelledby="featuredTitle"]');
+    if (planner && featured && planner !== featured.previousElementSibling) {
+        featured.parentNode.insertBefore(planner, featured);
+    }
+}
+
+async function openAiPlannerSection() {
+    if (!qs("#home")?.classList.contains("is-active")) {
+        await showPage("home");
+    }
+    moveAiPlannerUp();
+    qsa(".nav-link, .mobile-nav-link").forEach(item => {
+        item.classList.toggle("is-active", Boolean(item.dataset.aiPlannerNav !== undefined));
+    });
+    const planner = qs(".ai-planner-section");
+    if (planner) {
+        setTimeout(() => {
+            planner.scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+        }, 180);
+    }
+}
+
+const PASSWORD_STRENGTH_LABELS = {
+    tr: ["Şifre gücü: -", "Şifre gücü: zayıf", "Şifre gücü: orta", "Şifre gücü: iyi", "Şifre gücü: güçlü"],
+    en: ["Password strength: -", "Password strength: weak", "Password strength: fair", "Password strength: good", "Password strength: strong"]
+};
+
+const PASSWORD_TEXT = {
+    tr: {
+        generate: "Güçlü şifre oluştur",
+        show: "Şifreyi göster",
+        hide: "Şifreyi gizle",
+        generated: "Güçlü şifre oluşturuldu.",
+        weak: "Şifreniz en az 8 karakter olmalı ve büyük/küçük harf, rakam veya sembol içermeli.",
+        length: "En az 8 karakter",
+        upper: "Büyük harf",
+        lower: "Küçük harf",
+        number: "Rakam",
+        symbol: "Sembol"
+    },
+    en: {
+        generate: "Generate strong password",
+        show: "Show password",
+        hide: "Hide password",
+        generated: "Strong password generated.",
+        weak: "Your password must be at least 8 characters and include uppercase/lowercase letters, a number, or a symbol.",
+        length: "At least 8 characters",
+        upper: "Uppercase letter",
+        lower: "Lowercase letter",
+        number: "Number",
+        symbol: "Symbol"
+    }
+};
+
 function toast(message, type = "info") {
     const el = qs("#toast");
     if (!el) return;
@@ -2574,6 +2633,166 @@ function toast(message, type = "info") {
     setTimeout(() => {
         el.classList.remove("is-visible");
     }, 3500);
+}
+
+function passwordText(key) {
+    const lang = state?.lang || "tr";
+    return PASSWORD_TEXT[lang]?.[key] || PASSWORD_TEXT.tr[key] || key;
+}
+
+function syncPasswordToolText() {
+    qsa("[data-password-generate]").forEach(button => {
+        button.textContent = passwordText("generate");
+    });
+    qsa("[data-password-toggle]").forEach(button => {
+        const input = qs(`#${button.dataset.passwordToggle}`);
+        const label = input?.type === "text" ? passwordText("hide") : passwordText("show");
+        button.setAttribute("aria-label", label);
+        button.setAttribute("title", label);
+    });
+    qsa("[data-password-checklist]").forEach(list => {
+        qsa("[data-rule]", list).forEach(item => {
+            item.textContent = passwordText(item.dataset.rule);
+        });
+    });
+    const placeholder = (state?.lang || "tr") === "en" ? "At least 8 characters" : "En az 8 karakter";
+    ["#registerPassword", "#newPasswordInput", "#newPasswordConfirmInput"].forEach(selector => {
+        qs(selector)?.setAttribute("placeholder", placeholder);
+    });
+    qsa("[data-password-field]").forEach(updatePasswordStrength);
+}
+
+function evaluatePassword(password) {
+    const value = String(password || "");
+    const rules = {
+        length: value.length >= 8,
+        upper: /[A-Z]/.test(value),
+        lower: /[a-z]/.test(value),
+        number: /\d/.test(value),
+        symbol: /[^A-Za-z0-9]/.test(value)
+    };
+    const passed = Object.values(rules).filter(Boolean).length;
+    let level = "empty";
+    let labelIndex = 0;
+    if (value) {
+        if (passed <= 2) {
+            level = "weak";
+            labelIndex = 1;
+        } else if (passed === 3) {
+            level = "fair";
+            labelIndex = 2;
+        } else if (passed === 4) {
+            level = "good";
+            labelIndex = 3;
+        } else {
+            level = "strong";
+            labelIndex = 4;
+        }
+    }
+    return {
+        rules,
+        passed,
+        level,
+        labelIndex,
+        isAcceptable: rules.length && passed >= 4,
+        percent: value ? Math.min(100, passed * 20) : 0
+    };
+}
+
+function getRandomIndex(max) {
+    if (window.crypto?.getRandomValues) {
+        const values = new Uint32Array(1);
+        window.crypto.getRandomValues(values);
+        return values[0] % max;
+    }
+    return Math.floor(Math.random() * max);
+}
+
+function pickPasswordChar(chars) {
+    return chars[getRandomIndex(chars.length)];
+}
+
+function generateSecurePassword(length = 16) {
+    const sets = [
+        "abcdefghijkmnopqrstuvwxyz",
+        "ABCDEFGHJKLMNPQRSTUVWXYZ",
+        "23456789",
+        "!@#$%&*?"
+    ];
+    const allChars = sets.join("");
+    const chars = sets.map(pickPasswordChar);
+    while (chars.length < length) {
+        chars.push(pickPasswordChar(allChars));
+    }
+    for (let i = chars.length - 1; i > 0; i -= 1) {
+        const j = getRandomIndex(i + 1);
+        [chars[i], chars[j]] = [chars[j], chars[i]];
+    }
+    return chars.join("");
+}
+
+function updatePasswordStrength(input) {
+    if (!input) return;
+    const result = evaluatePassword(input.value);
+    const labels = PASSWORD_STRENGTH_LABELS[state.lang] || PASSWORD_STRENGTH_LABELS.tr;
+    const bar = qs(`[data-password-strength-bar="${input.id}"]`);
+    const label = qs(`[data-password-strength-label="${input.id}"]`);
+    const checklist = qs(`[data-password-checklist="${input.id}"]`);
+    const tools = input.closest("form")?.querySelector(`[data-password-tools="${input.dataset.passwordField}"]`);
+    if (bar) bar.style.width = `${result.percent}%`;
+    if (label) label.textContent = labels[result.labelIndex];
+    if (tools) tools.dataset.strength = result.level;
+    if (checklist) {
+        Object.entries(result.rules).forEach(([rule, isMet]) => {
+            checklist.querySelector(`[data-rule="${rule}"]`)?.classList.toggle("is-met", isMet);
+        });
+    }
+}
+
+function setupPasswordTools() {
+    qsa("[data-password-field]").forEach(input => {
+        input.addEventListener("input", () => updatePasswordStrength(input));
+        updatePasswordStrength(input);
+    });
+    qsa("[data-password-toggle]").forEach(button => {
+        button.addEventListener("click", () => {
+            const input = qs(`#${button.dataset.passwordToggle}`);
+            if (!input) return;
+            const shouldShow = input.type === "password";
+            input.type = shouldShow ? "text" : "password";
+            const label = shouldShow ? passwordText("hide") : passwordText("show");
+            button.setAttribute("aria-label", label);
+            button.setAttribute("title", label);
+        });
+    });
+    qsa("[data-password-generate]").forEach(button => {
+        button.addEventListener("click", () => {
+            const input = qs(`#${button.dataset.passwordGenerate}`);
+            if (!input) return;
+            input.value = generateSecurePassword();
+            input.type = "text";
+            const toggle = qs(`[data-password-toggle="${input.id}"]`);
+            if (toggle) {
+                toggle.setAttribute("aria-label", passwordText("hide"));
+                toggle.setAttribute("title", passwordText("hide"));
+            }
+            if (input.id === "newPasswordInput") {
+                const confirmInput = qs("#newPasswordConfirmInput");
+                if (confirmInput) confirmInput.value = input.value;
+            }
+            updatePasswordStrength(input);
+            input.focus();
+            input.select();
+            toast(passwordText("generated"), "success");
+        });
+    });
+    syncPasswordToolText();
+}
+
+function ensureAcceptablePassword(password) {
+    if (evaluatePassword(password).isAcceptable) return true;
+    toast(passwordText("weak"), "warning");
+    return false;
 }
 
 
@@ -2635,6 +2854,7 @@ function updateThemeToggleButton() {
 }
 
 async function init() {
+    moveAiPlannerUp();
     bindEvents();
     changeLanguage(state.lang);
     const savedTheme = localStorage.getItem("wayg_theme") || "light";
@@ -2651,6 +2871,7 @@ async function init() {
     });
     populateOriginSelect();
     populateDestinationSelect();
+    populateAiPlannerDestinations();
     populateAssistantCities();
     renderFeaturedDestinations();
     renderDestinations();
@@ -2669,6 +2890,7 @@ async function init() {
     loadDestinations().then(() => {
         populateOriginSelect();
         populateDestinationSelect();
+        populateAiPlannerDestinations();
         populateAssistantCities();
         renderFeaturedDestinations();
         renderDestinations();
@@ -2783,7 +3005,7 @@ function initializeCustomSelects() {
         wrapper.className = "custom-select-container";
         select.parentNode.insertBefore(wrapper, select);
         wrapper.appendChild(select);
-        const isSearchableSelect = select.id === "originCity" || select.id === "destinationSelect";
+        const isSearchableSelect = select.id === "originCity" || select.id === "destinationSelect" || select.id === "aiPlannerDestination";
         let searchInput = null;
         const trigger = document.createElement("div");
         trigger.className = "custom-select-trigger";
@@ -3319,6 +3541,7 @@ function bindEvents() {
     qs("#addToCompareBtn")?.addEventListener("click", async () => await addToCompare(state.currentResult));
     qs("#shareResultBtn")?.addEventListener("click", () => shareResult(state.currentResult));
     qs("#openTripMatchBtn")?.addEventListener("click", openTripMatchModal);
+    qs("#aiPlannerForm")?.addEventListener("submit", handleAiPlannerSubmit);
     qs("#goToCompareBtn")?.addEventListener("click", () => {
         qs("#comparisonSection")?.scrollIntoView({
             behavior: "smooth",
@@ -3348,6 +3571,7 @@ function bindEvents() {
     qs("#converterForm")?.addEventListener("submit", handleConverterSubmit);
     qs("#loginForm")?.addEventListener("submit", handleLogin);
     qs("#registerForm")?.addEventListener("submit", handleRegister);
+    setupPasswordTools();
     qs("#forgotPasswordBtn")?.addEventListener("click", () => {
         qs(".auth-tabs")?.classList.add("is-hidden");
         qsa("[data-auth-panel]").forEach(panel => {
@@ -3453,6 +3677,11 @@ function handleDocumentClick(event) {
     const userMenuBtn = event.target.closest("#userMenuBtn");
     const userDropdown = qs("#userDropdown");
     if (userMenuBtn) {
+        if (!getCurrentUser()) {
+            userMenuBtn.setAttribute("aria-expanded", "false");
+            userDropdown?.classList.add("is-hidden");
+            return;
+        }
         const isExpanded = userMenuBtn.getAttribute("aria-expanded") === "true";
         userMenuBtn.setAttribute("aria-expanded", !isExpanded);
         userDropdown?.classList.toggle("is-hidden", isExpanded);
@@ -3460,6 +3689,12 @@ function handleDocumentClick(event) {
     } else if (userDropdown && !userDropdown.contains(event.target)) {
         qs("#userMenuBtn")?.setAttribute("aria-expanded", "false");
         userDropdown.classList.add("is-hidden");
+    }
+    const aiPlannerNavTarget = event.target.closest("[data-ai-planner-nav]");
+    if (aiPlannerNavTarget) {
+        event.preventDefault();
+        openAiPlannerSection();
+        return;
     }
     const routeTarget = event.target.closest("[data-route]");
     if (routeTarget) {
@@ -3514,6 +3749,21 @@ function handleDocumentClick(event) {
             });
         } else {
             calculateAndRender();
+        }
+        return;
+    }
+    const aiPlanPromptTarget = event.target.closest("[data-ai-plan-prompt]");
+    if (aiPlanPromptTarget) {
+        const questionInput = qs("#aiQuestionInput");
+        if (questionInput) {
+            questionInput.value = aiPlanPromptTarget.dataset.aiPlanPrompt || "";
+            questionInput.dispatchEvent(new Event("input", {
+                bubbles: true
+            }));
+        }
+        toggleAssistantPanel(true);
+        if (!getCurrentUser()) {
+            toast("WAYG AI'a sormak için giriş yapmalısınız.", "warning");
         }
         return;
     }
@@ -3588,6 +3838,7 @@ function handleDocumentClick(event) {
 async function renderAll() {
     refreshAuthUI();
     renderFeaturedDestinations();
+    populateAiPlannerDestinations();
     renderDestinations();
     renderRates();
     await renderSavedArea();
@@ -3944,6 +4195,156 @@ function itineraryHTML(itinerary, compact = false) {
     const labelAfternoon = state.lang === "tr" ? "Öğle" : "Afternoon";
     const labelEvening = state.lang === "tr" ? "Akşam" : "Evening";
     return `\n    <section class="itinerary-card${compact ? " is-compact" : ""}">\n      <div class="itinerary-header">\n        <div>\n          <p class="eyebrow">${labelTitle}</p>\n          <h3>${labelSubtitle}</h3>\n        </div>\n        <span class="summary-pill">${translated.length} ${labelDays}</span>\n      </div>\n      <div class="itinerary-list">\n        ${translated.map(item => `\n          <article class="itinerary-day">\n            <div class="itinerary-day-index">${item.day}</div>\n            <div>\n              <h4>${escapeHtml(item.title)}</h4>\n              <p><strong>${labelMorning}:</strong> ${escapeHtml(item.morning)}</p>\n              <p><strong>${labelAfternoon}:</strong> ${escapeHtml(item.afternoon)}</p>\n              <p><strong>${labelEvening}:</strong> ${escapeHtml(item.evening)}</p>\n            </div>\n          </article>\n        `).join("")}\n      </div>\n    </section>\n  `;
+}
+
+const AI_PLANNER_LABELS = {
+    tr: {
+        style: {
+            economy: "Ekonomik",
+            standard: "Orta seviye",
+            luxury: "Konforlu"
+        },
+        pace: {
+            relaxed: "Rahat",
+            balanced: "Dengeli",
+            packed: "Dolu dolu"
+        },
+        interest: {
+            mixed: "Karma keşif",
+            culture: "Kültür & tarih",
+            food: "Yeme-içme",
+            nature: "Doğa & manzara"
+        }
+    },
+    en: {
+        style: {
+            economy: "Economy",
+            standard: "Standard",
+            luxury: "Comfort"
+        },
+        pace: {
+            relaxed: "Relaxed",
+            balanced: "Balanced",
+            packed: "Full"
+        },
+        interest: {
+            mixed: "Mixed discovery",
+            culture: "Culture & history",
+            food: "Food & dining",
+            nature: "Nature & scenery"
+        }
+    }
+};
+
+function aiPlannerLabel(group, key) {
+    const lang = state.lang === "en" ? "en" : "tr";
+    return AI_PLANNER_LABELS[lang]?.[group]?.[key] || key;
+}
+
+function populateAiPlannerDestinations() {
+    const select = qs("#aiPlannerDestination");
+    if (!select) return;
+    const currentValue = select.value;
+    const destinations = state.destinations.map(getTranslatedDestination);
+    select.innerHTML = destinations.map(destination => `<option value="${escapeAttribute(destination.id)}">${escapeHtml(destination.city)}, ${escapeHtml(destination.country)}</option>`).join("");
+    if (currentValue && destinations.some(destination => destination.id === currentValue)) {
+        select.value = currentValue;
+    } else if (destinations[0]) {
+        select.value = destinations[0].id;
+    }
+    if (typeof select.refreshCustomSelect === "function") {
+        select.refreshCustomSelect();
+    }
+}
+
+function estimateAiPlannerBudget(destination, days, styleKey, paceKey, interestKey) {
+    const styleFoodFactor = {
+        economy: 0.9,
+        standard: 1.1,
+        luxury: 1.55
+    }[styleKey] || 1.1;
+    const paceFactor = {
+        relaxed: 0.92,
+        balanced: 1,
+        packed: 1.14
+    }[paceKey] || 1;
+    const interestFactor = {
+        mixed: 1,
+        culture: 1.06,
+        food: 1.12,
+        nature: 0.96
+    }[interestKey] || 1;
+    const stay = destination.stay?.[styleKey] || destination.stay?.standard || destination.stay?.economy || 0;
+    const dailyLocal = (destination.local || 0) * paceFactor;
+    const dailyFood = (destination.foodBase || 0) * styleFoodFactor * (interestKey === "food" ? 1.12 : 1);
+    const dailyExtra = (destination.extra || 0) * interestFactor;
+    const dailyInDestinationCurrency = stay + dailyFood + dailyLocal + dailyExtra;
+    const dailyTry = toTry(dailyInDestinationCurrency, destination.currency);
+    return {
+        dailyTry,
+        totalTry: dailyTry * days
+    };
+}
+
+function renderAiPlannerResult(destination, days, styleKey, paceKey, interestKey) {
+    const resultEl = qs("#aiPlannerResult");
+    if (!resultEl) return;
+    const translated = getTranslatedDestination(destination);
+    const insights = getDestinationInsights(destination);
+    const itinerary = generateItinerary(destination, days, styleKey);
+    const budget = estimateAiPlannerBudget(destination, days, styleKey, paceKey, interestKey);
+    const isEn = state.lang === "en";
+    const mainTransportNote = isEn ? "Main transportation is not included." : "Ana ulaşım dahil değildir.";
+    const askPrompt = isEn
+        ? `Create a more detailed ${days}-day ${aiPlannerLabel("style", styleKey).toLowerCase()} itinerary for ${translated.city}. Pace: ${aiPlannerLabel("pace", paceKey)}. Focus: ${aiPlannerLabel("interest", interestKey)}.`
+        : `${translated.city} için ${days} günlük ${aiPlannerLabel("style", styleKey).toLowerCase()} bir planı detaylandır. Tempo: ${aiPlannerLabel("pace", paceKey)}. Odak: ${aiPlannerLabel("interest", interestKey)}.`;
+    const planIntro = isEn
+        ? `${translated.city} is a good fit for ${insights.focus}. This draft gives you a fast first route before detailed booking.`
+        : `${translated.city}, ${insights.focus} odağı için iyi bir rota. Bu taslak detaylı rezervasyon öncesi hızlı bir ilk plan verir.`;
+    resultEl.classList.remove("empty-state");
+    resultEl.innerHTML = `
+      <div class="ai-planner-hero">
+        <img src="${escapeAttribute(translated.image)}" alt="${escapeAttribute(translated.city)} plan görseli" loading="lazy" decoding="async" />
+        <div>
+          <p class="eyebrow">${isEn ? "Smart Draft" : "Akıllı Taslak"}</p>
+          <h3>${escapeHtml(translated.city)}, ${escapeHtml(translated.country)}</h3>
+          <p class="muted">${escapeHtml(planIntro)}</p>
+        </div>
+      </div>
+      <div class="ai-planner-meta">
+        <span class="summary-pill">${days} ${isEn ? (days === 1 ? "day" : "days") : "gün"}</span>
+        <span class="summary-pill">${escapeHtml(aiPlannerLabel("style", styleKey))}</span>
+        <span class="summary-pill">${escapeHtml(aiPlannerLabel("pace", paceKey))}</span>
+        <span class="summary-pill">${escapeHtml(aiPlannerLabel("interest", interestKey))}</span>
+      </div>
+      <div class="summary-strip">
+        <span class="summary-pill">${isEn ? "Daily estimate" : "Günlük tahmin"} ${formatTRY(budget.dailyTry)}</span>
+        <span class="summary-pill">${isEn ? "Trip estimate" : "Gezi tahmini"} ${formatTRY(budget.totalTry)}</span>
+        <span class="summary-pill">${escapeHtml(mainTransportNote)}</span>
+      </div>
+      ${itineraryHTML(itinerary, true)}
+      <div class="ai-planner-actions">
+        <button class="primary-btn" type="button" data-calc-destination="${escapeAttribute(destination.id)}">${isEn ? "Calculate full cost" : "Tam maliyeti hesapla"}</button>
+        <button class="ghost-btn" type="button" data-ai-plan-prompt="${escapeAttribute(askPrompt)}">${isEn ? "Ask WAYG AI" : "WAYG AI'a detay sor"}</button>
+      </div>
+    `;
+}
+
+function handleAiPlannerSubmit(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!state.destinations.length) {
+        toast(state.lang === "en" ? "Destinations are still loading." : "Destinasyonlar yükleniyor.", "warning");
+        return;
+    }
+    const data = new FormData(form);
+    const destinationId = String(data.get("destination") || qs("#aiPlannerDestination")?.value || "");
+    const destination = state.destinations.find(item => item.id === destinationId) || state.destinations[0];
+    const days = clampNumber(Number(data.get("days") || 3), 1, 10);
+    const styleKey = String(data.get("style") || "standard");
+    const paceKey = String(data.get("pace") || "balanced");
+    const interestKey = String(data.get("interest") || "mixed");
+    renderAiPlannerResult(destination, days, styleKey, paceKey, interestKey);
 }
 
 function destinationDeepDiveHTML(destination, styleKey = "standard") {
@@ -4602,7 +5003,7 @@ function populateOriginSelect() {
     const select = qs("#originCity");
     if (!select) return;
     const currentValue = select.value;
-    const placeholderText = state.lang === "tr" ? "Başlangıç noktası" : "Starting point";
+    const placeholderText = state.lang === "tr" ? "Başlangıç noktası" : "Starting city";
     select.innerHTML = `<option value="">${placeholderText}</option>` + originCities.map(city => {
         const transCity = state.lang === "tr" ? city : (city === "İstanbul" ? "Istanbul" : city === "İzmir" ? "Izmir" : city);
         return `<option value="${escapeAttribute(city)}">${escapeHtml(transCity)}</option>`;
@@ -4966,19 +5367,24 @@ async function fetchLiveRates() {
 }
 
 function renderRates() {
-    const lastUpdatedHtml = ratesLastUpdated ? `<p class="rates-updated">🟢 Son güncelleme: ${ratesLastUpdated.toLocaleTimeString("tr-TR")}</p>` : `<p class="rates-updated">🔴 Sabit kurlar kullanılıyor</p>`;
+    const isEn = state.lang === "en";
+    const locale = isEn ? "en-US" : "tr-TR";
+    const rateStatusText = ratesLastUpdated
+        ? `${isEn ? "Last updated" : "Son güncelleme"}: ${ratesLastUpdated.toLocaleTimeString(locale)}`
+        : (isEn ? "Using fallback exchange rates" : "Sabit kurlar kullanılıyor");
+    const lastUpdatedHtml = `<p class="rates-updated">${ratesLastUpdated ? "🟢" : "🔴"} ${rateStatusText}</p>`;
     const statusEl = qs("#ratesStatus");
     if (statusEl) statusEl.innerHTML = lastUpdatedHtml;
     qs("#ratesTable").innerHTML = Object.entries(rates).filter(([code]) => code !== "TRY").map(([code, item]) => {
         const rateVal = item.rate;
         const decimals = rateVal < .1 ? 4 : 2;
-        const formatted = new Intl.NumberFormat("tr-TR", {
+        const formatted = new Intl.NumberFormat(locale, {
             style: "currency",
             currency: "TRY",
             minimumFractionDigits: decimals,
             maximumFractionDigits: decimals
         }).format(rateVal);
-        return `\n          <tr>\n            <td><strong>${code}</strong><br><span class="muted">${escapeHtml(item.name)}</span></td>\n            <td class="rate-value">${formatted}\n              <span class="live-dot ${ratesAreLive ? "is-live" : "is-static"}">\n                ${ratesAreLive ? "🟢" : "🔴"}\n              </span>\n            </td>\n          </tr>\n        `;
+        return `\n          <tr>\n            <td><strong>${code}</strong><br><span class="muted">${escapeHtml(getCurrencyName(code, item))}</span></td>\n            <td class="rate-value">${formatted}\n              <span class="live-dot ${ratesAreLive ? "is-live" : "is-static"}">\n                ${ratesAreLive ? "🟢" : "🔴"}\n              </span>\n            </td>\n          </tr>\n        `;
     }).join("");
     updateConverterResult({
         saveHistory: false
@@ -5010,10 +5416,22 @@ function updateConverterResult(options = {}) {
     }
 }
 
+function getCurrencyName(code, item = {}) {
+    if (state.lang !== "en") return item.name || code;
+    const names = {
+        TRY: "Turkish Lira",
+        EUR: "Euro",
+        USD: "US Dollar",
+        GBP: "British Pound",
+        JPY: "Japanese Yen"
+    };
+    return names[code] || item.name || code;
+}
+
 function formatSmartCurrency(value, currency) {
     const abs = Math.abs(value);
     const decimals = currency === "JPY" ? 0 : abs < 1 ? abs < .01 ? 4 : 2 : abs < 100 ? 2 : 0;
-    return new Intl.NumberFormat("tr-TR", {
+    return new Intl.NumberFormat(state.lang === "en" ? "en-US" : "tr-TR", {
         style: "currency",
         currency: currency,
         minimumFractionDigits: decimals,
@@ -5965,6 +6383,10 @@ function handleConfirmResetPasswordSubmit(event) {
     const oobCode = qs("#resetOobCode").value;
     const newPassword = qs("#newPasswordInput").value;
     const newPasswordConfirm = qs("#newPasswordConfirmInput").value;
+    if (!ensureAcceptablePassword(newPassword)) {
+        updatePasswordStrength(qs("#newPasswordInput"));
+        return;
+    }
     if (newPassword !== newPasswordConfirm) {
         toast("Şifreler uyuşmuyor.", "warning");
         return;
@@ -6068,6 +6490,10 @@ async function handleRegister(event) {
     const email = qs("#registerEmail").value.trim().toLowerCase();
     const password = qs("#registerPassword").value;
     if (!name || !email || !password) return;
+    if (!ensureAcceptablePassword(password)) {
+        updatePasswordStrength(qs("#registerPassword"));
+        return;
+    }
     try {
         const {user: user} = await auth.createUserWithEmailAndPassword(email, password);
         await user.updateProfile({
@@ -6792,7 +7218,7 @@ document.addEventListener("click", e => {
         return;
     }
     const catBtn = e.target.closest(".cat-link");
-    if (catBtn) renderCommunity(catBtn.dataset.cat);
+    if (false && catBtn) renderCommunity(catBtn.dataset.cat);
     if (false && e.target.id === "newTopicBtn") {
         const user = getCurrentUser();
         if (!user) {
@@ -7402,6 +7828,11 @@ document.addEventListener("click", e => {
         renderCommunity(state.communityCategory);
         return;
     }
+    const catBtn = e.target.closest(".cat-link");
+    if (catBtn) {
+        renderCommunity(catBtn.dataset.cat || "all");
+        return;
+    }
     const topicCard = e.target.closest("[data-topic-id]");
     if (topicCard) {
         openTopicDetail(topicCard.dataset.topicId);
@@ -7521,12 +7952,7 @@ window.initMultiRoutePage = function() {
 
     populateMultiRouteSelects();
 
-    if (!state.multiRouteStops || state.multiRouteStops.length === 0) {
-        state.multiRouteStops = [
-            { id: "paris-fransa", days: 3, transport: "plane" },
-            { id: "amsterdam-hollanda", days: 2, transport: "train" }
-        ];
-    }
+    if (!state.multiRouteStops) state.multiRouteStops = [];
 
     renderMultiRouteStops();
 
@@ -7560,30 +7986,36 @@ window.initMultiRoutePage = function() {
                     transport: "plane"
                 });
                 renderMultiRouteStops();
-                calculateAndRenderMultiRoute();
+                clearMultiRoutePreview();
             }
         };
     }
 
     const styleSelect = qs("#multiRouteStyle");
-    if (styleSelect) styleSelect.onchange = () => calculateAndRenderMultiRoute();
+    if (styleSelect) styleSelect.onchange = clearMultiRoutePreview;
 
     const peopleInput = qs("#multiRoutePeople");
-    if (peopleInput) peopleInput.oninput = () => calculateAndRenderMultiRoute();
+    if (peopleInput) peopleInput.oninput = clearMultiRoutePreview;
 
     const currencySelect = qs("#multiRouteCurrency");
-    if (currencySelect) currencySelect.onchange = () => calculateAndRenderMultiRoute();
+    if (currencySelect) currencySelect.onchange = () => {
+        if (state.multiRouteResult) {
+            renderMultiRouteResult(state.multiRouteResult, qs("#multiRouteCurrency")?.value || "TRY");
+            drawMultiRouteMap(state.multiRouteResult);
+        } else {
+            clearMultiRoutePreview();
+        }
+    };
 
     const clearBtn = qs("#clearAllStopsBtn");
     if (clearBtn) {
         clearBtn.onclick = () => {
             state.multiRouteStops = [];
             renderMultiRouteStops();
-            calculateAndRenderMultiRoute();
+            clearMultiRoutePreview();
         };
     }
-
-    calculateAndRenderMultiRoute();
+    clearMultiRoutePreview();
 };
 
 function populateMultiRouteSelects() {
@@ -7593,7 +8025,7 @@ function populateMultiRouteSelects() {
     if (originSelect && originSelect.children.length <= 1) {
         originSelect.innerHTML = originCities.map(city => `<option value="${escapeAttribute(city)}">${escapeHtml(city)}</option>`).join("");
         originSelect.value = "İstanbul";
-        originSelect.onchange = () => calculateAndRenderMultiRoute();
+        originSelect.onchange = clearMultiRoutePreview;
     }
 
     if (addSelect) {
@@ -7684,7 +8116,7 @@ function renderMultiRouteStops() {
             const idx = parseInt(e.target.dataset.index);
             const val = parseInt(e.target.value) || 1;
             state.multiRouteStops[idx].days = Math.max(1, val);
-            calculateAndRenderMultiRoute();
+            clearMultiRoutePreview();
         };
     });
 
@@ -7692,7 +8124,7 @@ function renderMultiRouteStops() {
         select.onchange = (e) => {
             const idx = parseInt(e.target.dataset.index);
             state.multiRouteStops[idx].transport = e.target.value;
-            calculateAndRenderMultiRoute();
+            clearMultiRoutePreview();
         };
     });
 
@@ -7701,7 +8133,7 @@ function renderMultiRouteStops() {
             const idx = parseInt(e.target.closest("button").dataset.index);
             state.multiRouteStops.splice(idx, 1);
             renderMultiRouteStops();
-            calculateAndRenderMultiRoute();
+            clearMultiRoutePreview();
         };
     });
 
@@ -7713,7 +8145,7 @@ function renderMultiRouteStops() {
                 state.multiRouteStops[idx] = state.multiRouteStops[idx - 1];
                 state.multiRouteStops[idx - 1] = temp;
                 renderMultiRouteStops();
-                calculateAndRenderMultiRoute();
+                clearMultiRoutePreview();
             }
         };
     });
@@ -7726,7 +8158,7 @@ function renderMultiRouteStops() {
                 state.multiRouteStops[idx] = state.multiRouteStops[idx + 1];
                 state.multiRouteStops[idx + 1] = temp;
                 renderMultiRouteStops();
-                calculateAndRenderMultiRoute();
+                clearMultiRoutePreview();
             }
         };
     });
@@ -7735,14 +8167,24 @@ function renderMultiRouteStops() {
 window.calculateAndRenderMultiRoute = function() {
     const result = calculateMultiRouteCosts();
     if (!result) {
+        state.multiRouteResult = null;
         renderMultiRouteResult(null);
         clearMultiRouteMap();
+        toast("Rota hesaplamak için en az bir durak ekleyin.", "warning");
         return;
     }
     const displayCurrency = qs("#multiRouteCurrency")?.value || "TRY";
+    state.multiRouteResult = result;
     renderMultiRouteResult(result, displayCurrency);
     drawMultiRouteMap(result);
 };
+
+function clearMultiRoutePreview() {
+    state.multiRouteResult = null;
+    renderMultiRouteResult(null);
+    clearMultiRouteMap();
+    qs("#toast")?.classList.remove("is-visible");
+}
 
 function clearMultiRouteMap() {
     if (!multiRouteMapInstance || !multiRouteMapInitialized) return;
@@ -9153,6 +9595,177 @@ const TRANSLATIONS = {
     }
 };
 
+const TRANSLATION_OVERRIDES = {
+    tr: {
+        "Bana uygun sehir bul": "Bana uygun şehir bul",
+        "5 soruda seyahat tarzini cikaralim": "5 soruda seyahat tarzını çıkaralım",
+        "Butce, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.": "Bütçe, tempo, ilgi alanı ve mevsime göre en uygun rotaları önerir.",
+        "Plani Duzenle": "Planı Düzenle",
+        "Gezi Notlari": "Gezi Notları",
+        "Fiyat Alarmi": "Fiyat Alarmı",
+        "Favorilerine gore rota onerileri ve hesaplama tercihleri daha isabetli siralanir.": "Favorilerine göre rota önerileri ve hesaplama tercihleri daha isabetli sıralanır.",
+        "Ilk planini kaydet": "İlk planını kaydet",
+        "Favori Avcisi": "Favori Avcısı",
+        "3 favori rota sec": "3 favori rota seç",
+        "Fiyat Takipcisi": "Fiyat Takipçisi",
+        "Plan Ustasi": "Plan Ustası",
+        "Once bir plan hesaplayin.": "Önce bir plan hesaplayın.",
+        "Once bir hesaplama yapin.": "Önce bir hesaplama yapın.",
+        "WAYG AI kullanmak icin giris yapmalisiniz.": "WAYG AI kullanmak için giriş yapmalısınız.",
+        "Fotograf ekle": "Fotoğraf ekle",
+        "Seyahat Checklist": "Seyahat Kontrol Listesi",
+        "Giriş Yap / Kayıt Ol": "Giriş Yap / Kayıt Ol",
+        "Rota hesaplamak için en az bir durak ekleyin.": "Rota hesaplamak için en az bir durak ekleyin."
+    },
+    en: {
+        "gün": "days",
+        "kişi": "people",
+        "gece konaklama": "nights",
+        "Ulaşım": "Transport",
+        "Ekstra": "Extras",
+        "Gidiş-Dönüş": "Round trip",
+        "Sadece Gidiş": "One way",
+        "Bütçeme Göre": "Budget Match",
+        "Döviz Kurları": "Exchange Rates",
+        "Çoklu Rota": "Multi-City Trip",
+        "Giriş Yap / Kayıt Ol": "Log In / Sign Up",
+        "Giriş Yap": "Log In",
+        "Çıkış Yap": "Log Out",
+        "Ad Soyad": "Full Name",
+        "E-posta": "Email",
+        "Şifre": "Password",
+        "Beni hatırla": "Remember me",
+        "Yeni Şifre": "New Password",
+        "Yeni Şifre (Tekrar)": "Confirm New Password",
+        "Nereye Gidiyorsun?": "Where Are You Going?",
+        "Seyahat maliyetinizi hesaplayın, bütçenize uygun destinasyonları keşfedin": "Estimate your trip cost and find destinations that match your budget.",
+        "Ulaşım Yöntemi": "Transport",
+        "Ulaşım Yönü": "Trip Type",
+        "Seyahat Süresi": "Trip Length",
+        "Kişi Sayısı": "Travelers",
+        "Seyahat Türü": "Travel Style",
+        "Sonuç Para Birimi": "Display Currency",
+        "Maliyeti Hesapla": "Calculate Trip Cost",
+        "Hızlı destinasyon seçimi": "Quick Picks",
+        "Sana Göre": "For You",
+        "Kişi özel rota önerileri": "Recommended for You",
+        "Bana uygun sehir bul": "Find My Match",
+        "5 soruda seyahat tarzini cikaralim": "Find your travel style in 5 questions",
+        "Butce, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.": "Get route ideas based on your budget, pace, interests, and season.",
+        "Teste Basla": "Start Quiz",
+        "Gidilecek yerler listesi": "Destinations",
+        "Ege & Akdeniz": "Aegean & Mediterranean",
+        "Vizesiz Rotalar": "Visa-Free Routes",
+        "Uzak Rotalar": "Long-Haul Routes",
+        "Bütçene sığan rotaları bul": "Find trips that fit your budget",
+        "Destinasyonları Haritada Keşfet": "Explore Destinations on the Map",
+        "Şehirleri Canlı Verilerle Keşfet": "Explore Cities with Live Data",
+        "Seyahat masrafları için kur tablosu": "Exchange rates for travel costs",
+        "Para Dönüştür": "Currency Converter",
+        "Çoklu Rota & Interrail Planlayıcı": "Multi-City Trip Planner",
+        "Duraklar ve Detaylar Belirleyin": "Build Your Route",
+        "Başlangıç Noktası": "Starting City",
+        "Başlangıç Noktası (Nereden)": "Starting City",
+        "Duraklar": "Stops",
+        "Yeni Durak Ekle": "Add a Stop",
+        "Genel Seyahat Tarzı": "Travel Style",
+        "Rotayı Hesapla": "Calculate Route",
+        "Durak Ekle": "Add Stop",
+        "Plani Duzenle": "Edit Plan",
+        "Gezi Notlari": "Trip Notes",
+        "Fiyat Alarmi": "Price Alert",
+        "Karşılaştırmaya Ekle": "Add to Comparison",
+        "Maliyet Karşılaştırması": "Cost Comparison",
+        "Destinasyonları Karşılaştır": "Compare Destinations",
+        "Paylaş / İndir": "Share / Download",
+        "Profil Bilgilerim": "Profile Details",
+        "WAYG seyahat öncesi bütçe belirsizliğini azaltır": "WAYG helps you plan travel costs before you go",
+        "Görüş ve öneri formu": "Feedback Form",
+        "Günlük Bütçe Bandı": "Daily Budget Range",
+        "Seçili stile göre öneri:": "Recommendation for your selected style:",
+        "Gitmeden Önce": "Before You Go",
+        "Kullanıcı paneli için giriş yap.": "Log in to open your account panel.",
+        "Boş Rota": "Empty Route",
+        "Karşılaştırmada": "Added",
+        "Karşılaştırmayı Gör": "View Comparison",
+        "Kaydedilmiş plan bulunmuyor.": "No saved plans yet.",
+        "Henüz favori destinasyon eklemediniz.": "You have not added any favorite destinations yet.",
+        "Favori Profili": "Favorite Profile",
+        "Seyahat tarzın:": "Your travel style:",
+        "Favorilerine gore rota onerileri ve hesaplama tercihleri daha isabetli siralanir.": "Your favorites help WAYG rank route ideas and cost preferences more accurately.",
+        "Profil ilerlemesi": "Profile Progress",
+        "Rota Kurucu": "Route Builder",
+        "Ilk planini kaydet": "Save your first plan",
+        "Favori Avcisi": "Favorite Finder",
+        "3 favori rota sec": "Pick 3 favorite routes",
+        "Fiyat Takipcisi": "Price Watcher",
+        "Bir fiyat alarmi kur": "Create a price alert",
+        "Plan Ustasi": "Planning Pro",
+        "3 plan kaydet": "Save 3 plans",
+        "Henüz durak eklenmedi.": "No stops yet. Add a destination to start building your route.",
+        "Lütfen plan kaydetmek için giriş yapın.": "Log in to save this plan.",
+        "Plan kaydetmek için giriş yap.": "Log in to save this plan.",
+        "Ad Soyad sadece harf ve bosluk icermeli.": "Full name can only contain letters and spaces.",
+        "Giriş yapıldı.": "You are logged in.",
+        "Çıkış yapıldı.": "You are logged out.",
+        "Tarih seçin...": "Select a date...",
+        "Kaç gün?": "How many days?",
+        "Bir şey sor...": "Ask a travel question...",
+        "AI asistanınız burada": "Your AI assistant is here",
+        "Seyahat asistanın": "Your travel assistant",
+        "Merhaba! Seyahat rotası, bütçe, vize veya konaklama hakkında bir şeyler sorabilirsin.": "Hi! Ask me about routes, budgets, visas, accommodation, or trip ideas.",
+        "+ Yeni Başlık Aç": "+ New Topic",
+        "Fotograf ekle": "Add a photo",
+        "Yanıt vermek için giriş yap": "Log in to reply",
+        "Bilgi paylaş, sorularını sor, diğer gezginlerle tanış.": "Share tips, ask questions, and meet other travelers.",
+        "Birden fazla destinasyonu sırasıyla ekleyin, seyahatinizin toplam bütçesini ve haritasını çıkarın.": "Add destinations in order, then calculate your total budget and route map.",
+        "+ Yeni Durak Ekle": "+ Add a Stop",
+        "Seyahat Durakları": "Route Stops",
+        "Rota Haritası": "Route Map",
+        "Durakları ve Detayları Belirleyin": "Build Your Route",
+        "Son Çevirmeler": "Recent Conversions",
+        "Temizle": "Clear",
+        "TRY karşılığı": "Value in TRY",
+        "Destinasyon Detayı": "Destination Details",
+        "yorum": "reviews",
+        "Yakın zamanda etkinlik yok.": "No upcoming events found.",
+        "Şehir hakkında güncel ipuçları yüklenemedi.": "Could not load current city tips.",
+        "Anlık Hava": "Live Weather",
+        "Seyahat Checklist": "Travel Checklist",
+        "Fotoğraflı": "Includes photo",
+        "Aktif tartışma": "Active discussion",
+        "Tarih doğrulandı": "Date verified",
+        "Önce bir hesaplama yapın.": "Run a calculation first.",
+        "Once bir plan hesaplayin.": "Calculate a plan first.",
+        "Once bir hesaplama yapin.": "Run a calculation first.",
+        "Lütfen en az 3 karakter yorum yazın. ✍️": "Please write a comment with at least 3 characters. ✍️",
+        "Başlık açmak için giriş yapmalısınız.": "Log in to start a topic.",
+        "WAYG AI kullanmak icin giris yapmalisiniz.": "Log in to use WAYG AI.",
+        "Yanıt en az 3 karakter olmalı.": "Your reply must be at least 3 characters.",
+        "Dünya Haritası": "World Map",
+        "Bütçeye Göre Öneriler": "Budget Picks",
+        "Önerileri Listele": "Show Recommendations",
+        "Gönder": "Send",
+        "Hangi şehri merak ediyorsun?": "Which city do you want to explore?",
+        "Toplam bütçe": "Total Budget",
+        "Vize durumu": "Visa Status",
+        "Planlarını kaydet, rotalarını yönet": "Save your plans and manage your routes",
+        "Sıfırlama Bağlantısı Gönder": "Send Reset Link",
+        "Giriş Yap Ekranına Dön": "Back to Log In",
+        "WAYG seyahat öncesi bütçe belirsizliğini azaltır.": "WAYG helps make trip costs clearer before you travel.",
+        "Rota hesaplamak için en az bir durak ekleyin.": "Add at least one stop to calculate your route."
+    }
+};
+
+Object.assign(TRANSLATIONS.tr, TRANSLATION_OVERRIDES.tr);
+Object.assign(TRANSLATIONS.en, TRANSLATION_OVERRIDES.en);
+
+Object.keys(TRANSLATIONS.en).forEach(key => {
+    if (!Object.prototype.hasOwnProperty.call(TRANSLATIONS.tr, key)) {
+        TRANSLATIONS.tr[key] = key;
+    }
+});
+
 const COUNTRY_TRANSLATIONS = {
     en: {
         'ABD': 'USA',
@@ -9296,6 +9909,7 @@ const UI_SELECTORS_MAP = {
     '.mobile-nav-link[data-route="rates"]': 'Döviz Kurları',
     '.mobile-nav-link[data-route="multi-route"]': 'Çoklu Rota',
     
+    '#loginNavBtn': 'Giriş Yap / Kayıt Ol',
     '#loginNavBtnMobile': 'Giriş Yap / Kayıt Ol',
     '#mobileDrawerUserName': 'Kullanıcı',
     '#mobileLogoutBtn': 'Çıkış Yap',
@@ -9329,6 +9943,10 @@ const UI_SELECTORS_MAP = {
     '.trip-match-panel h3': '5 soruda seyahat tarzini cikaralim',
     '.trip-match-panel p': 'Butce, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.',
     '#openTripMatchBtn': 'Teste Basla',
+    '[aria-labelledby="aiPlannerTitle"] .eyebrow': 'AI Planlayıcı',
+    '#aiPlannerTitle': 'Dakikalar içinde rota taslağı',
+    '#aiPlannerForm button[type="submit"]': 'Plan Taslağı Oluştur',
+    '#aiPlannerResult.empty-state': 'Bir destinasyon seçip plan taslağını oluşturun.',
     
     '#calculatorForm button[type="submit"]': 'Maliyeti Hesapla',
     '#multiRouteForm button[type="submit"]': 'Rotayı Hesapla',
@@ -9340,6 +9958,9 @@ const UI_SELECTORS_MAP = {
     '#planNotesBtn': 'Gezi Notlari',
     '#priceAlertBtn': 'Fiyat Alarmi',
     '#addToCompareBtn': 'Karşılaştırmaya Ekle',
+    '.comparison-section .eyebrow': 'Maliyet Karşılaştırması',
+    '.comparison-section h2': 'Destinasyonları Karşılaştır',
+    '#clearCompareBtn': 'Temizle',
     '#shareResultBtn': 'Paylaş / İndir',
     '#goToCompareBtn': 'Karşılaştırmayı Gör',
     
@@ -9368,7 +9989,9 @@ const UI_SELECTORS_MAP = {
     '#multiRouteTitle + p': 'Birden fazla destinasyonu sırasıyla ekleyin, seyahatinizin toplam bütçesini ve haritasını çıkarın.',
     '.add-stop-box span': '+ Yeni Durak Ekle',
     '#multiRouteAddBtn': 'Ekle',
+    '#clearAllStopsBtn': 'Temizle',
     '.stops-container label': 'Seyahat Durakları',
+    '.origin-item .stop-label': 'Başlangıç Noktası (Nereden)',
     '.route-map-label': 'Rota Haritası',
     '.multi-route-config h2': 'Durakları ve Detayları Belirleyin',
     '.rates-layout thead th:nth-child(1)': 'Para birimi',
@@ -9424,7 +10047,16 @@ const UI_SELECTORS_MAP = {
     '.auth-subtitle': 'Planlarını kaydet, rotalarını yönet',
     '.auth-tab[data-auth-tab="login"]': 'Giriş Yap',
     '.auth-tab[data-auth-tab="register"]': 'Kayıt Ol',
+    '#loginForm label:nth-of-type(1)': 'E-posta',
+    '#loginForm label:nth-of-type(2)': 'Şifre',
+    '#loginForm .checkbox-label': 'Beni hatırla',
     '#loginForm button[type="submit"]': 'Giriş Yap',
+    '#forgotPasswordForm label': 'E-posta',
+    '#confirmResetPasswordForm label:nth-of-type(1)': 'Yeni Şifre',
+    '#confirmResetPasswordForm label:nth-of-type(2)': 'Yeni Şifre (Tekrar)',
+    '#registerForm label:nth-of-type(1)': 'Ad Soyad',
+    '#registerForm label:nth-of-type(2)': 'E-posta',
+    '#registerForm label:nth-of-type(3)': 'Şifre',
     '#registerForm button[type="submit"]': 'Kayıt Ol',
     '#forgotPasswordBtn': 'Şifremi unuttum',
     '#forgotPasswordForm button[type="submit"]': 'Sıfırlama Bağlantısı Gönder',
@@ -9484,22 +10116,31 @@ function translateCountryName(country) {
     return COUNTRY_TRANSLATIONS.en[country] || country;
 }
 
+function getTranslatedTag(tag) {
+    const norm = normalizeText(tag);
+    return TAG_TRANSLATIONS.en[norm] || TAG_TRANSLATIONS.en[tag] || tag;
+}
+
+function getEnglishDestinationSummary(dest, translatedTags) {
+    const country = translateCountryName(dest.country);
+    const tags = translatedTags.filter(Boolean).slice(0, 3);
+    const focus = tags.length ? tags.join(", ") : "flexible travel";
+    return `${dest.city} is a ${focus} destination in ${country}, suitable for comparing routes, daily costs, and trip styles.`;
+}
+
 function getTranslatedDestination(dest) {
     if (!dest) return dest;
     if (state.lang === "tr") return dest;
     
     const enTrans = DESTINATION_TRANSLATIONS.en[dest.id];
     
-    const translatedTags = (dest.tags || []).map(tag => {
-        const norm = normalizeText(tag);
-        return TAG_TRANSLATIONS.en[norm] || tag;
-    });
+    const translatedTags = (dest.tags || []).map(getTranslatedTag);
 
     return {
         ...dest,
         city: enTrans?.city || dest.city,
         country: enTrans?.country || translateCountryName(dest.country),
-        summary: enTrans?.summary || dest.summary,
+        summary: enTrans?.summary || getEnglishDestinationSummary(dest, translatedTags),
         tags: translatedTags
     };
 }
@@ -9562,6 +10203,62 @@ function t(key) {
     return TRANSLATIONS[lang]?.[key] || TRANSLATIONS["tr"]?.[key] || key;
 }
 
+function syncAiPlannerText(lang = state.lang) {
+    const isEn = lang === "en";
+    const textMap = {
+        '[data-ai-planner-nav]': isEn ? "AI Planner" : "AI Planlayıcı",
+        '[aria-labelledby="aiPlannerTitle"] .eyebrow': isEn ? "AI Planner" : "AI Planlayıcı",
+        '#aiPlannerTitle': isEn ? "Draft a route in minutes" : "Dakikalar içinde rota taslağı",
+        '#aiPlannerForm button[type="submit"]': isEn ? "Create Draft Plan" : "Plan Taslağı Oluştur",
+        '#aiPlannerResult.empty-state': isEn ? "Choose a destination and create your draft plan." : "Bir destinasyon seçip plan taslağını oluşturun."
+    };
+    Object.entries(textMap).forEach(([selector, text]) => {
+        qsa(selector).forEach(el => {
+            el.textContent = text;
+        });
+    });
+    const labelMap = {
+        "#aiPlannerDestination": isEn ? "Destination" : "Destinasyon",
+        "#aiPlannerDays": isEn ? "Days" : "Gün",
+        "#aiPlannerStyle": isEn ? "Travel style" : "Seyahat tarzı",
+        "#aiPlannerPace": isEn ? "Pace" : "Tempo",
+        "#aiPlannerInterest": isEn ? "Focus" : "Odak"
+    };
+    Object.entries(labelMap).forEach(([selector, text]) => {
+        const label = qs(selector)?.closest("label");
+        if (label) updateTextNode(label, text);
+    });
+    const optionMaps = {
+        "#aiPlannerStyle": {
+            economy: aiPlannerLabel("style", "economy"),
+            standard: aiPlannerLabel("style", "standard"),
+            luxury: aiPlannerLabel("style", "luxury")
+        },
+        "#aiPlannerPace": {
+            balanced: aiPlannerLabel("pace", "balanced"),
+            relaxed: aiPlannerLabel("pace", "relaxed"),
+            packed: aiPlannerLabel("pace", "packed")
+        },
+        "#aiPlannerInterest": {
+            mixed: aiPlannerLabel("interest", "mixed"),
+            culture: aiPlannerLabel("interest", "culture"),
+            food: aiPlannerLabel("interest", "food"),
+            nature: aiPlannerLabel("interest", "nature")
+        }
+    };
+    Object.entries(optionMaps).forEach(([selector, options]) => {
+        const select = qs(selector);
+        if (!select) return;
+        Object.entries(options).forEach(([value, label]) => {
+            const option = select.querySelector(`option[value="${value}"]`);
+            if (option) option.textContent = label;
+        });
+        if (typeof select.refreshCustomSelect === "function") {
+            select.refreshCustomSelect();
+        }
+    });
+}
+
 function changeLanguage(lang) {
     state.lang = lang;
     localStorage.setItem("wayg_lang", lang);
@@ -9593,7 +10290,7 @@ function changeLanguage(lang) {
 
     // 3. Translate Form Labels & Fields (dynamic or special mappings)
     const labelCityFilters = {
-        "#originCity": { "": lang === "tr" ? "Başlangıç noktası" : "Starting point" },
+        "#originCity": { "": lang === "tr" ? "Başlangıç noktası" : "Starting city" },
         "#destinationSelect": { "": lang === "tr" ? "Gidilecek yer" : "Destination" },
         "#transportType": {
             "plane": lang === "tr" ? "Uçak" : "Flight",
@@ -9601,8 +10298,8 @@ function changeLanguage(lang) {
             "train": lang === "tr" ? "Tren" : "Train"
         },
         "#tripType": {
-            "round": lang === "tr" ? "Gidiş-Dönüş" : "Round-Trip",
-            "oneWay": lang === "tr" ? "Sadece Gidiş" : "One-Way"
+            "round": lang === "tr" ? "Gidiş-Dönüş" : "Round trip",
+            "oneWay": lang === "tr" ? "Sadece Gidiş" : "One way"
         },
         "#travelStyle": {
             "economy": lang === "tr" ? "Ekonomik" : "Economy",
@@ -9622,7 +10319,7 @@ function changeLanguage(lang) {
         "#visaFilter": {
             "all": lang === "tr" ? "Tümü" : "All",
             "domestic": lang === "tr" ? "Yurt içi" : "Domestic",
-            "visaFree": lang === "tr" ? "Vizesiz/Kolay" : "Visa-Free / Easy",
+            "visaFree": lang === "tr" ? "Vizesiz/Kolay" : "Visa-free / easy",
             "schengen": lang === "tr" ? "Schengen" : "Schengen"
         },
         "#budgetStyle": {
@@ -9637,7 +10334,7 @@ function changeLanguage(lang) {
             "GBP": lang === "tr" ? "GBP" : "GBP",
             "JPY": lang === "tr" ? "JPY" : "JPY"
         },
-        "#multiRouteOrigin": { "": lang === "tr" ? "Başlangıç noktası" : "Starting point" },
+        "#multiRouteOrigin": { "": lang === "tr" ? "Başlangıç noktası" : "Starting city" },
         "#multiRouteStyle": {
             "economy": lang === "tr" ? "Ekonomik" : "Economy",
             "standard": lang === "tr" ? "Orta seviye" : "Standard",
@@ -9667,20 +10364,20 @@ function changeLanguage(lang) {
         "#originCity": lang === "tr" ? "Nereden" : "From",
         "#destinationSelect": lang === "tr" ? "Nereye" : "To",
         "#transportType": lang === "tr" ? "Ulaşım" : "Transportation",
-        "#tripType": lang === "tr" ? "Yön" : "Route Type",
+        "#tripType": lang === "tr" ? "Yön" : "Trip Type",
         "#departureDate": lang === "tr" ? "Tarih(ler)" : "Date(s)",
         "#tripDays": lang === "tr" ? "Seyahat Süresi" : "Duration",
-        "#peopleCount": lang === "tr" ? "Kişi Sayısı" : "Number of People",
+        "#peopleCount": lang === "tr" ? "Kişi Sayısı" : "Travelers",
         "#travelStyle": lang === "tr" ? "Seyahat Türü" : "Travel Style",
-        "#resultCurrency": lang === "tr" ? "Sonuç Para Birimi" : "Result Currency",
+        "#resultCurrency": lang === "tr" ? "Sonuç Para Birimi" : "Display Currency",
         "#budgetAmount": lang === "tr" ? "Toplam bütçe" : "Total Budget",
         "#budgetCurrency": lang === "tr" ? "Para birimi" : "Currency",
         "#budgetDays": lang === "tr" ? "Gün" : "Days",
         "#budgetPeople": lang === "tr" ? "Kişi" : "People",
         "#budgetStyle": lang === "tr" ? "Tür" : "Style",
-        "#multiRouteOrigin": lang === "tr" ? "Başlangıç Noktası (Nereden)" : "Starting Point (From)",
-        "#multiRoutePeople": lang === "tr" ? "Kişi Sayısı" : "Number of People",
-        "#multiRouteCurrency": lang === "tr" ? "Sonuç Para Birimi" : "Result Currency"
+        "#multiRouteOrigin": lang === "tr" ? "Başlangıç Noktası (Nereden)" : "Starting City",
+        "#multiRoutePeople": lang === "tr" ? "Kişi Sayısı" : "Travelers",
+        "#multiRouteCurrency": lang === "tr" ? "Sonuç Para Birimi" : "Display Currency"
     };
 
     for (const [id, labelText] of Object.entries(inputLabelsMap)) {
@@ -9728,14 +10425,17 @@ function changeLanguage(lang) {
 
     // 7. Translate extra form labels
     [["#multiRouteStyle", lang === "tr" ? "Seyahat Stili" : "Travel Style"],
-     ["#multiRoutePeople", lang === "tr" ? "Kişi Sayısı" : "Number of People"],
+     ["#multiRoutePeople", lang === "tr" ? "Kişi Sayısı" : "Travelers"],
      ["#convertAmount", lang === "tr" ? "Tutar" : "Amount"],
      ["#convertTo", lang === "tr" ? "Hedef Para Birimi" : "Target Currency"]
     ].forEach(function(pair) { const el = qs(pair[0]); if (el) { const lbl = el.closest("label"); if (lbl) updateTextNode(lbl, pair[1]); } });
 
+    syncAiPlannerText(lang);
+
     // 4. Re-render list and profiles dynamically
     populateOriginSelect();
     populateDestinationSelect();
+    populateAiPlannerDestinations();
     renderFeaturedDestinations();
     renderDestinations();
     renderRates();
@@ -9765,6 +10465,7 @@ function changeLanguage(lang) {
             select.refreshCustomSelect();
         }
     });
+    syncPasswordToolText();
 }
 
 init();

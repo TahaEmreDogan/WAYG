@@ -803,6 +803,16 @@
   .topic-title {
     font-size: 1rem;
   }
+
+  .ai-planner-layout,
+  .ai-planner-form,
+  .ai-planner-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .ai-planner-result {
+    padding: 16px 12px;
+  }
 }
 
 

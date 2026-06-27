@@ -11,6 +11,113 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    function validTopicCategory(category) {
+      return category in ['vize', 'konaklama', 'ulasim', 'oneriler'];
+    }
+
+    function validCommunityStatus(status) {
+      return status in ['pending', 'published'];
+    }
+
+    function validTopicCreate() {
+      return request.resource.data.keys().hasOnly([
+          'title',
+          'body',
+          'category',
+          'photoURL',
+          'userId',
+          'userName',
+          'createdAt',
+          'lastReplyAt',
+          'replyCount',
+          'status'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 4
+        && request.resource.data.title.size() <= 90
+        && request.resource.data.body is string
+        && request.resource.data.body.size() >= 8
+        && request.resource.data.body.size() <= 1200
+        && request.resource.data.category is string
+        && validTopicCategory(request.resource.data.category)
+        && request.resource.data.photoURL is string
+        && request.resource.data.userId is string
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.userName is string
+        && request.resource.data.userName.size() >= 1
+        && request.resource.data.userName.size() <= 80
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.lastReplyAt is timestamp
+        && request.resource.data.replyCount is number
+        && request.resource.data.replyCount == 0
+        && request.resource.data.status is string
+        && validCommunityStatus(request.resource.data.status);
+    }
+
+    function validTopicOwnerUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title',
+          'body',
+          'category',
+          'photoURL',
+          'updatedAt'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 4
+        && request.resource.data.title.size() <= 90
+        && request.resource.data.body is string
+        && request.resource.data.body.size() >= 8
+        && request.resource.data.body.size() <= 1200
+        && request.resource.data.category is string
+        && validTopicCategory(request.resource.data.category)
+        && request.resource.data.photoURL is string;
+    }
+
+    function validTopicReplyCounterUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'replyCount',
+          'lastReplyAt'
+        ])
+        && request.resource.data.replyCount is number
+        && request.resource.data.replyCount == resource.data.replyCount + 1
+        && request.resource.data.lastReplyAt is timestamp;
+    }
+
+    function validReplyCreate() {
+      return request.resource.data.keys().hasOnly([
+          'body',
+          'userId',
+          'userName',
+          'photoURL',
+          'createdAt',
+          'status'
+        ])
+        && request.resource.data.body is string
+        && request.resource.data.body.size() >= 3
+        && request.resource.data.body.size() <= 900
+        && request.resource.data.userId is string
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.userName is string
+        && request.resource.data.userName.size() >= 1
+        && request.resource.data.userName.size() <= 80
+        && request.resource.data.photoURL is string
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.status is string
+        && validCommunityStatus(request.resource.data.status);
+    }
+
+    function validReplyOwnerUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'body',
+          'photoURL',
+          'updatedAt'
+        ])
+        && request.resource.data.body is string
+        && request.resource.data.body.size() >= 3
+        && request.resource.data.body.size() <= 900
+        && request.resource.data.photoURL is string;
+    }
+
 
     match /reviews/{reviewId} {
       allow read: if true;
@@ -95,14 +202,22 @@ service cloud.firestore {
 
     match /topics/{topicId} {
       allow read: if true;
-      allow create: if signedIn();
-      allow update: if signedIn();
+      allow create: if signedIn() && validTopicCreate();
+      allow update: if signedIn() && (
+        isAdmin() ||
+        (resource.data.userId == request.auth.uid && validTopicOwnerUpdate()) ||
+        validTopicReplyCounterUpdate()
+      );
       allow delete: if signedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
 
       match /replies/{replyId} {
         allow read: if true;
-        allow create: if signedIn();
-        allow update, delete: if signedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+        allow create: if signedIn() && validReplyCreate();
+        allow update: if signedIn() && (
+          isAdmin() ||
+          (resource.data.userId == request.auth.uid && validReplyOwnerUpdate())
+        );
+        allow delete: if signedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
       }
     }
   }
