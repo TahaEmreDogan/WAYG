@@ -1283,7 +1283,15 @@
             style="padding-left:14px;" /></label>
         <label>Lüks konaklama <input id="adminStayLuxury" type="number" min="0" required
             style="padding-left:14px;" /></label>
-        <label>Günlük yemek <input id="adminFood" type="number" min="0" required style="padding-left:14px;" /></label>
+        <label>Ekonomik yemek bütçesi <input id="adminFoodBudget" type="number" min="0" required style="padding-left:14px;" /></label>
+        <label>Orta yemek bütçesi <input id="adminFoodMid" type="number" min="0" required style="padding-left:14px;" /></label>
+        <label>Lüks yemek bütçesi <input id="adminFoodLuxury" type="number" min="0" required style="padding-left:14px;" /></label>
+        <label>Veri kaynağı <input id="adminFoodSource" value="manual" style="padding-left:14px;" /></label>
+        <label>Manuel confidence <input id="adminFoodConfidence" type="number" min="0" max="1" step="0.05" value="0.55" style="padding-left:14px;" /></label>
+        <label>Google priceLevel ort. <input id="adminGooglePriceLevel" readonly style="padding-left:14px;" /></label>
+        <label>Google örnek sayısı <input id="adminGoogleSampleCount" readonly style="padding-left:14px;" /></label>
+        <label>Google confidence <input id="adminGoogleConfidence" readonly style="padding-left:14px;" /></label>
+        <label>Son Google güncelleme <input id="adminGoogleUpdatedAt" readonly style="padding-left:14px;" /></label>
         <label>Şehir içi <input id="adminLocal" type="number" min="0" required style="padding-left:14px;" /></label>
         <label>Ekstra <input id="adminExtra" type="number" min="0" required style="padding-left:14px;" /></label>
         <label class="wide-field">
@@ -1292,6 +1300,7 @@
         </label>
         <div class="action-row wide-field">
           <button class="primary-btn" type="submit">Kaydet</button>
+          <button id="adminUpdateGooglePlacesBtn" class="ghost-btn" type="button">Google Places ile güncelle</button>
           <button id="adminResetBtn" class="ghost-btn" type="button">Formu Temizle</button>
         </div>
       </form>
@@ -1303,6 +1312,8 @@
               <th>Destinasyon</th>
               <th>Uçak</th>
               <th>Konaklama</th>
+              <th>Yemek</th>
+              <th>Google</th>
               <th>İşlem</th>
             </tr>
           </thead>

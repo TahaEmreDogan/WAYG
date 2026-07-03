@@ -99,6 +99,7 @@ Vercel endpointleri `api/` klasöründedir:
 - `api/contact.js`
 - `api/exploreCity.js`
 - `api/moderateText.js`
+- `api/restaurantPriceSnapshot.js`
 
 Gerekli ortam değişkenleri platform üzerinde tanımlanmalıdır:
 
@@ -107,7 +108,10 @@ OPENAI_API_KEY
 OPENAI_MODEL
 CONTACT_WEBHOOK_URL
 SERPAPI_KEY
+GOOGLE_PLACES_API_KEY
 ```
+
+`api/restaurantPriceSnapshot.js` Google Places verisini dogrudan fiyat olarak kullanmaz; restoran/kafe `priceLevel` sinyalinden sehir bazli pahalilik snapshot'i uretir. Google Places cagrilari sadece backend'de calisir ve admin tarafindan manuel tetiklenir.
 
 Cloudflare Worker alternatifi için:
 

@@ -19,6 +19,14 @@
     "public": ".",
     "ignore": [
       "firebase.json",
+      "api/**",
+      "functions/**",
+      "mobile/**",
+      "worker/**",
+      "scratch/**",
+      "package.json",
+      "package-lock.json",
+      "README.md",
       "**/.*",
       "**/node_modules/**"
     ],

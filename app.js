@@ -2547,6 +2547,7 @@ const state = {
     compareList: [],
     ratingCache: {},
     routePrices: {},
+    restaurantPriceSnapshots: {},
     communityCategory: "all",
     assistantHistory: [],
     initialized: false,
@@ -2561,6 +2562,8 @@ const EXPLORE_API_ENDPOINT = "https://wayg-ai.vercel.app/api/exploreCity";
 const AI_ASSISTANT_ENDPOINT = "https://wayg-ai.vercel.app/api/communityAssistant";
 
 const MODERATION_API_ENDPOINT = "https://wayg-ai.vercel.app/api/moderateText";
+
+const RESTAURANT_PRICE_SNAPSHOT_ENDPOINT = "https://wayg-ai.vercel.app/api/restaurantPriceSnapshot";
 
 const qs = (selector, scope = document) => scope.querySelector(selector);
 
@@ -2887,6 +2890,7 @@ async function init() {
     renderResult(null);
     fetchLiveRates();
     loadRoutePrices().catch(err => console.warn("Route prices load warning:", err));
+    loadRestaurantPriceSnapshots().catch(err => console.warn("Restaurant snapshots load warning:", err));
     loadDestinations().then(() => {
         populateOriginSelect();
         populateDestinationSelect();
@@ -2951,6 +2955,25 @@ async function loadRoutePrices() {
     } catch (err) {
         console.warn("Route prices could not be loaded, fallback prices will be used:", err);
         state.routePrices = {};
+    }
+}
+
+async function loadRestaurantPriceSnapshots() {
+    try {
+        const snapshot = await db.collection("restaurantsPriceSnapshot").get();
+        const snapshots = {};
+        snapshot.forEach(doc => {
+            const data = doc.data() || {};
+            const key = data.destinationId || doc.id;
+            snapshots[key] = {
+                id: doc.id,
+                ...data
+            };
+        });
+        state.restaurantPriceSnapshots = snapshots;
+    } catch (err) {
+        console.warn("Restaurant price snapshots could not be loaded:", err);
+        state.restaurantPriceSnapshots = {};
     }
 }
 
@@ -3592,6 +3615,7 @@ function bindEvents() {
     qs("#adminQuickLoginBtn")?.addEventListener("click", () => loginAs("admin@wayg.com", "admin123"));
     qs("#logoutBtn")?.addEventListener("click", logout);
     qs("#adminDestinationForm")?.addEventListener("submit", handleAdminSubmit);
+    qs("#adminUpdateGooglePlacesBtn")?.addEventListener("click", () => updateRestaurantPriceSnapshot());
     qs("#adminResetBtn")?.addEventListener("click", resetAdminForm);
     qs("#contactForm")?.addEventListener("submit", handleContactSubmit);
     qs("#exploreForm")?.addEventListener("submit", handleExploreSubmit);
@@ -3779,6 +3803,11 @@ function handleDocumentClick(event) {
     const deleteTarget = event.target.closest("[data-admin-delete]");
     if (deleteTarget) {
         deleteDestination(deleteTarget.dataset.adminDelete);
+        return;
+    }
+    const googleUpdateTarget = event.target.closest("[data-admin-google-update]");
+    if (googleUpdateTarget) {
+        updateRestaurantPriceSnapshot(googleUpdateTarget.dataset.adminGoogleUpdate);
         return;
     }
     const modDeleteTarget = event.target.closest("[data-mod-delete]");
@@ -4092,8 +4121,15 @@ async function fetchSerpHotels(city, checkIn, checkOut) {
         });
         const res = await fetch(`${EXPLORE_API_ENDPOINT}?${params.toString()}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const prices = (data.properties || []).slice(0, 5).map(p => p.total_rate?.lowest || p.rate_per_night?.lowest).filter(Boolean);
+        const payload = await res.json();
+        const data = payload.data || payload;
+        const nights = Math.max(Math.round((new Date(`${checkOut}T00:00:00Z`) - new Date(`${checkIn}T00:00:00Z`)) / 86400000), 1);
+        const prices = (data.properties || []).slice(0, 8).map(p => {
+            const total = parseMoneyAmount(p.total_rate?.lowest);
+            if (total) return total;
+            const nightly = parseMoneyAmount(p.rate_per_night?.lowest);
+            return nightly ? nightly * nights : null;
+        }).filter(Boolean);
         if (!prices.length) return null;
         const avg = prices.reduce((a, b) => a + b, 0) / prices.length;
         return avg;
@@ -4101,6 +4137,26 @@ async function fetchSerpHotels(city, checkIn, checkOut) {
         console.error("[SerpApi] Hotels Hatası:", err);
         return null;
     }
+}
+
+function parseMoneyAmount(value) {
+    if (typeof value === "number") return Number.isFinite(value) && value > 0 ? value : null;
+    if (!value) return null;
+    const raw = String(value).replace(/[^\d.,]/g, "");
+    const lastComma = raw.lastIndexOf(",");
+    const lastDot = raw.lastIndexOf(".");
+    let normalized = raw;
+    if (lastComma >= 0 && lastDot >= 0) {
+        normalized = lastComma > lastDot ? raw.replace(/\./g, "").replace(",", ".") : raw.replace(/,/g, "");
+    } else if (lastComma >= 0) {
+        const decimals = raw.length - lastComma - 1;
+        normalized = decimals === 3 ? raw.replace(/,/g, "") : raw.replace(",", ".");
+    } else if (lastDot >= 0) {
+        const decimals = raw.length - lastDot - 1;
+        normalized = decimals === 3 ? raw.replace(/\./g, "") : raw;
+    }
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
 function getDestinationInsights(destination) {
@@ -4843,6 +4899,88 @@ function openTripMatchModal() {
     });
 }
 
+function getRestaurantPriceSnapshot(destination) {
+    if (!destination) return null;
+    return state.restaurantPriceSnapshots[destination.id] || state.restaurantPriceSnapshots[slugify(`${destination.city}-${destination.country}`)] || null;
+}
+
+function foodBudgetKeyForStyle(travelStyle) {
+    if (travelStyle === "economy" || travelStyle === "economic") return "budget";
+    if (travelStyle === "luxury" || travelStyle === "premium") return "luxury";
+    return "mid";
+}
+
+function googleFoodCalibration(avgPriceLevel, confidence) {
+    if (!Number.isFinite(avgPriceLevel)) return 1;
+    let adjustment = 0;
+    if (avgPriceLevel <= 1.5) adjustment = -.06;
+    else if (avgPriceLevel <= 2.5) adjustment = 0;
+    else if (avgPriceLevel <= 3.3) adjustment = .06;
+    else adjustment = .1;
+    const confidenceScale = confidence >= .65 ? 1 : confidence >= .4 ? .5 : .25;
+    return 1 + adjustment * confidenceScale;
+}
+
+function calculateFoodBudget(city, travelStyle) {
+    const destination = typeof city === "object"
+        ? city
+        : state.destinations.find(item => normalizeText(item.city) === normalizeText(city) || item.id === city);
+    const fallbackDestination = destination || {
+        id: slugify(String(city || "unknown-city")),
+        city: String(city || ""),
+        country: "",
+        currency: "TRY",
+        foodBase: 0,
+        foodBudget: normalizeFoodBudget(null, 0, "TRY")
+    };
+    const snapshot = getRestaurantPriceSnapshot(fallbackDestination);
+    const key = foodBudgetKeyForStyle(travelStyle);
+    const manual = fallbackDestination.foodBudget || normalizeFoodBudget(null, fallbackDestination.foodBase, fallbackDestination.currency);
+    let selectedFoodBudget = Number(manual[key] || manual.mid || fallbackDestination.foodBase || 0);
+    let source = manual.source || "manual";
+    let confidence = Number(manual.confidence || .35);
+
+    if (!selectedFoodBudget && snapshot?.restaurantPriceLevelAvg) {
+        const baseByLevel = snapshot.restaurantPriceLevelAvg <= 1.5 ? 550 : snapshot.restaurantPriceLevelAvg <= 2.5 ? 850 : snapshot.restaurantPriceLevelAvg <= 3.3 ? 1250 : 1700;
+        selectedFoodBudget = fallbackDestination.currency === "TRY" ? baseByLevel : baseByLevel / (rates[fallbackDestination.currency]?.rate || 1);
+        source = "google-places-temporary";
+        confidence = Math.min(Number(snapshot.confidence || .25), .45);
+    }
+
+    if (!selectedFoodBudget) {
+        selectedFoodBudget = Number(fallbackDestination.dailyFoodCost || fallbackDestination.foodBase || 0);
+        source = "dailyFoodCost-fallback";
+        confidence = Math.min(confidence, .25);
+    }
+
+    const googleConfidence = Number(snapshot?.confidence || 0);
+    const calibratedDaily = selectedFoodBudget * googleFoodCalibration(Number(snapshot?.restaurantPriceLevelAvg), googleConfidence);
+    const rangeFactor = googleConfidence >= .65 ? {
+        min: .9,
+        max: 1.15
+    } : {
+        min: .8,
+        max: 1.25
+    };
+    return {
+        selectedFoodBudget,
+        calibratedDaily,
+        min: Math.round(calibratedDaily * rangeFactor.min),
+        max: Math.round(calibratedDaily * rangeFactor.max),
+        currency: manual.currency || fallbackDestination.currency || "TRY",
+        source,
+        confidence: Math.max(confidence, googleConfidence || 0),
+        google: snapshot ? {
+            restaurantPriceLevelAvg: Number(snapshot.restaurantPriceLevelAvg || 0),
+            sampleCount: Number(snapshot.sampleCount || 0),
+            pricedSampleCount: Number(snapshot.pricedSampleCount || 0),
+            confidence: googleConfidence,
+            updatedAt: snapshot.googleUpdatedAt || snapshot.updatedAt || null,
+            source: snapshot.source || "Google Places"
+        } : null
+    };
+}
+
 
 async function calculateTrip(options) {
     const destination = state.destinations.find(item => item.id === options.destinationId) || state.destinations[0];
@@ -4854,9 +4992,11 @@ async function calculateTrip(options) {
     let transportBase = getRouteTransportPrice(options.originCity, destination.id, transportKey) || destination.transport[transportKey] || 0;
     let stayDaily = destination.stay[options.style] ?? destination.stay.standard ?? destination.stay.economy ?? 0;
     let stayCurrency = destination.currency;
-    let foodDailyRaw = destination.foodBase;
+    const foodBudget = calculateFoodBudget(destination, options.style);
+    let foodDailyRaw = foodBudget.calibratedDaily;
     let localDailyRaw = destination.local || destination.foodBase * .3;
-    let baseCurrency = destination.currency;
+    let foodCurrency = foodBudget.currency || destination.currency;
+    let localCurrency = destination.currency;
     if (options.live) {
         if (transportKey === "plane" && options.departureDate) {
             const originCode = AIRPORT_MAP[options.originCity] || "IST";
@@ -4874,19 +5014,17 @@ async function calculateTrip(options) {
                 stayCurrency = "TRY";
             }
         }
-        const teleportCosts = await fetchTeleportCosts(destination.city);
-        if (teleportCosts && teleportCosts.mealUSD > 0) {
-            foodDailyRaw = teleportCosts.mealUSD * 3;
-            localDailyRaw = teleportCosts.transportUSD * 2;
-            baseCurrency = "USD";
-        }
     }
     const tripTypeMultiplier = options.tripType === "oneWay" ? 1 : 2;
     const transportMultiplier = getRouteTransportPrice(options.originCity, destination.id, transportKey) ? 1 : style.transportMultiplier;
     const transportTotal = transportBase * people * transportMultiplier * tripTypeMultiplier;
     const stayTotal = toTry(stayDaily * nights * people, stayCurrency);
-    const foodTotal = toTry(foodDailyRaw * style.foodMultiplier * days * people, baseCurrency);
-    const localTotal = toTry(localDailyRaw * style.localMultiplier * days * people, baseCurrency);
+    const foodTotal = toTry(foodDailyRaw * days * people, foodCurrency);
+    const foodRangeTotal = {
+        min: toTry(foodBudget.min * days * people, foodCurrency),
+        max: toTry(foodBudget.max * days * people, foodCurrency)
+    };
+    const localTotal = toTry(localDailyRaw * style.localMultiplier * days * people, localCurrency);
     const extraTotal = toTry(destination.extra * style.extraMultiplier * days * people, destination.currency);
     const total = transportTotal + stayTotal + foodTotal + localTotal + extraTotal;
     const itinerary = generateItinerary({
@@ -4907,6 +5045,8 @@ async function calculateTrip(options) {
         people: people,
         total: total,
         perPerson: total / people,
+        foodBudget: foodBudget,
+        foodRangeTotal: foodRangeTotal,
         itinerary: itinerary,
         breakdown: [ {
             key: "transport",
@@ -4947,10 +5087,18 @@ function renderResult(result, displayCurrency = "TRY") {
     const maxValue = Math.max(...result.breakdown.map(item => item.value), 1);
     const transportLabel = getTransportLabel(result.transport);
     const currencyLabel = displayCurrency !== "TRY" ? `<span class="currency-badge">${displayCurrency}</span>` : "";
+    const foodBudget = result.foodBudget;
+    const foodRangeHtml = foodBudget ? `\n      <span class="summary-pill">${t("Günlük yeme-içme tahmini")} ${fmt(toTry(foodBudget.min, foodBudget.currency))} - ${fmt(toTry(foodBudget.max, foodBudget.currency))}</span>` : "";
+    const foodNoteHtml = foodBudget ? `\n    <p class="muted" style="margin-top:10px;">${t("Bu tahmin, şehir ortalamaları ve Google restoran fiyat seviyesi verileriyle yaklaşık olarak hesaplanmıştır.")}</p>` : "";
     panel.innerHTML = `\n    <div class="result-total">\n      <div>\n        <p class="eyebrow">${t("Sonuç")} ${currencyLabel}</p>\n        <h2>${escapeHtml(result.originCity)} → ${escapeHtml(result.destination.city)}</h2>\n        <p class="muted">${result.days} ${t("gün")}, ${result.people} ${t("kişi")}, ${t(result.styleLabel)}, ${t(transportLabel)}</p>\n      </div>\n      <strong class="result-total-amount" data-target="${Math.round(convert(result.total))}">${fmt(result.total)}</strong>\n    </div>\n    <div class="breakdown">\n      ${result.breakdown.map(item => {
         const width = Math.max(7, Math.round(item.value / maxValue * 100));
         return `\n            <div class="breakdown-row">\n              <span>${t(item.label)}</span>\n              <div class="bar" aria-hidden="true"><span style="width: 0%" data-width="${width}"></span></div>\n              <strong>${fmt(item.value)}</strong>\n            </div>\n          `;
     }).join("")}\n    </div>\n    <div class="summary-strip" style="margin-top:18px">\n      <span class="summary-pill">${t("Kişi başı")} ${fmt(result.perPerson)}</span>\n      <span class="summary-pill">${result.nights} ${t("gece konaklama")}</span>\n    </div>\n    ${itineraryHTML(result.itinerary || generateItinerary(result), true)}\n  `;
+    if (foodBudget) {
+        const summaryStrip = panel.querySelector(".summary-strip");
+        if (summaryStrip) summaryStrip.insertAdjacentHTML("beforeend", foodRangeHtml);
+        if (summaryStrip) summaryStrip.insertAdjacentHTML("afterend", foodNoteHtml);
+    }
     requestAnimationFrame(() => {
         panel.querySelectorAll(".bar span[data-width]").forEach(bar => {
             const w = bar.dataset.width;
@@ -6625,7 +6773,16 @@ async function handleAdminSubmit(event) {
             standard: Number(qs("#adminStayStandard").value),
             luxury: Number(qs("#adminStayLuxury").value)
         },
-        foodBase: Number(qs("#adminFood").value),
+        foodBase: Number(qs("#adminFoodMid").value),
+        foodBudget: {
+            budget: Number(qs("#adminFoodBudget").value),
+            mid: Number(qs("#adminFoodMid").value),
+            luxury: Number(qs("#adminFoodLuxury").value),
+            currency: qs("#adminCurrency").value,
+            source: qs("#adminFoodSource").value.trim() || "manual",
+            confidence: Number(qs("#adminFoodConfidence").value || .55),
+            updatedAt: (new Date).toISOString()
+        },
         local: Number(qs("#adminLocal").value),
         extra: Number(qs("#adminExtra").value)
     });
@@ -6640,6 +6797,15 @@ async function handleAdminSubmit(event) {
 
 function renderAdminTable() {
     qs("#adminTable").innerHTML = state.destinations.map(destination => `\n        <tr>\n          <td><strong>${escapeHtml(destination.city)}, ${escapeHtml(destination.country)}</strong><br><span class="muted">${escapeHtml(destination.currency)}</span></td>\n          <td>${formatTRY(destination.transport.plane || 0)}</td>\n          <td>${formatCurrency(destination.stay.standard, destination.currency)}</td>\n          <td>\n            <div class="inline-actions">\n              <button class="ghost-btn" type="button" data-admin-edit="${escapeAttribute(destination.id)}">Düzenle</button>\n              <button class="ghost-btn" type="button" data-admin-delete="${escapeAttribute(destination.id)}">Sil</button>\n            </div>\n          </td>\n        </tr>\n      `).join("");
+}
+
+function renderAdminTable() {
+    qs("#adminTable").innerHTML = state.destinations.map(destination => {
+        const snapshot = getRestaurantPriceSnapshot(destination);
+        const food = destination.foodBudget || normalizeFoodBudget(null, destination.foodBase, destination.currency);
+        const googleText = snapshot?.restaurantPriceLevelAvg ? `${Number(snapshot.restaurantPriceLevelAvg).toFixed(2)} / ${snapshot.sampleCount || 0} mekan` : "Yok";
+        return `\n        <tr>\n          <td><strong>${escapeHtml(destination.city)}, ${escapeHtml(destination.country)}</strong><br><span class="muted">${escapeHtml(destination.currency)}</span></td>\n          <td>${formatTRY(destination.transport.plane || 0)}</td>\n          <td>${formatCurrency(destination.stay.standard, destination.currency)}</td>\n          <td>${formatCurrency(food.mid || destination.foodBase || 0, food.currency || destination.currency)}</td>\n          <td>${escapeHtml(googleText)}<br><span class="muted">Conf: ${Number(snapshot?.confidence || 0).toFixed(2)}</span></td>\n          <td>\n            <div class="inline-actions">\n              <button class="ghost-btn" type="button" data-admin-edit="${escapeAttribute(destination.id)}">DÃ¼zenle</button>\n              <button class="ghost-btn" type="button" data-admin-google-update="${escapeAttribute(destination.id)}">Google</button>\n              <button class="ghost-btn" type="button" data-admin-delete="${escapeAttribute(destination.id)}">Sil</button>\n            </div>\n          </td>\n        </tr>\n      `;
+    }).join("");
 }
 
 async function loadAdminModerationQueue() {
@@ -6762,10 +6928,92 @@ function loadAdminForm(id) {
     qs("#adminStayEconomy").value = destination.stay.economy || 0;
     qs("#adminStayStandard").value = destination.stay.standard || 0;
     qs("#adminStayLuxury").value = destination.stay.luxury || 0;
-    qs("#adminFood").value = destination.foodBase || 0;
+    const food = destination.foodBudget || normalizeFoodBudget(null, destination.foodBase, destination.currency);
+    qs("#adminFoodBudget").value = food.budget || 0;
+    qs("#adminFoodMid").value = food.mid || destination.foodBase || 0;
+    qs("#adminFoodLuxury").value = food.luxury || 0;
+    qs("#adminFoodSource").value = food.source || "manual";
+    qs("#adminFoodConfidence").value = food.confidence ?? .55;
     qs("#adminLocal").value = destination.local || 0;
     qs("#adminExtra").value = destination.extra || 0;
     qs("#adminSummary").value = destination.summary;
+    renderAdminGoogleSnapshotFields(destination);
+}
+
+function renderAdminGoogleSnapshotFields(destination) {
+    const snapshot = getRestaurantPriceSnapshot(destination);
+    if (qs("#adminGooglePriceLevel")) qs("#adminGooglePriceLevel").value = snapshot?.restaurantPriceLevelAvg ? Number(snapshot.restaurantPriceLevelAvg).toFixed(2) : "";
+    if (qs("#adminGoogleSampleCount")) qs("#adminGoogleSampleCount").value = snapshot?.sampleCount || "";
+    if (qs("#adminGoogleConfidence")) qs("#adminGoogleConfidence").value = snapshot?.confidence !== undefined ? Number(snapshot.confidence || 0).toFixed(2) : "";
+    if (qs("#adminGoogleUpdatedAt")) qs("#adminGoogleUpdatedAt").value = snapshot?.googleUpdatedAt || snapshot?.updatedAt || "";
+}
+
+async function updateRestaurantPriceSnapshot(destinationId) {
+    if (!isAdmin()) {
+        toast("Bu islem icin admin girisi gerekli.", "error");
+        return;
+    }
+    const destination = destinationId
+        ? state.destinations.find(item => item.id === destinationId)
+        : state.destinations.find(item => item.id === qs("#adminDestinationId")?.value) || state.destinations.find(item => normalizeText(item.city) === normalizeText(qs("#adminCity")?.value));
+    if (!destination) {
+        toast("Once bir destinasyon sec.", "warning");
+        return;
+    }
+    const coords = DESTINATION_COORDS[destination.id];
+    if (!coords) {
+        toast("Bu sehir icin merkez koordinati bulunamadi.", "warning");
+        return;
+    }
+    const button = qs("#adminUpdateGooglePlacesBtn");
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Google verisi aliniyor...";
+    }
+    try {
+        const idToken = await auth.currentUser.getIdToken();
+        const response = await fetch(RESTAURANT_PRICE_SNAPSHOT_ENDPOINT, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${idToken}`
+            },
+            body: JSON.stringify({
+                destinationId: destination.id,
+                city: destination.city,
+                country: destination.country,
+                lat: coords[0],
+                lng: coords[1],
+                force: true
+            })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload?.error || `HTTP ${response.status}`);
+        await loadRestaurantPriceSnapshots();
+        renderAdminGoogleSnapshotFields(destination);
+        renderAdminTable();
+        if (state.currentResult?.destination?.id === destination.id) {
+            state.currentResult = await calculateTrip({
+                destinationId: destination.id,
+                originCity: state.currentResult.originCity,
+                days: state.currentResult.days,
+                people: state.currentResult.people,
+                style: state.currentResult.styleKey,
+                transport: state.currentResult.transport,
+                tripType: "roundTrip"
+            });
+            renderResult(state.currentResult, qs("#resultCurrency")?.value || "TRY");
+        }
+        toast(payload.cacheHit ? "Google snapshot cache'den yuklendi." : "Google restoran fiyat seviyesi guncellendi.", "success");
+    } catch (err) {
+        console.error("Restaurant price snapshot update error:", err);
+        toast("Google Places guncellemesi basarisiz: " + (err.message || "Bilinmeyen hata"), "error");
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = "Google Places ile guncelle";
+        }
+    }
 }
 
 async function deleteDestination(id) {
@@ -6788,6 +7036,12 @@ async function deleteDestination(id) {
 function resetAdminForm() {
     qs("#adminDestinationForm").reset();
     qs("#adminDestinationId").value = "";
+    if (qs("#adminFoodSource")) qs("#adminFoodSource").value = "manual";
+    if (qs("#adminFoodConfidence")) qs("#adminFoodConfidence").value = .55;
+    [ "#adminGooglePriceLevel", "#adminGoogleSampleCount", "#adminGoogleConfidence", "#adminGoogleUpdatedAt" ].forEach(selector => {
+        const el = qs(selector);
+        if (el) el.value = "";
+    });
 }
 
 async function handleContactSubmit(event) {
@@ -6857,6 +7111,8 @@ function submitContactEmail(messageData) {
 
 function normalizeDestination(destination) {
     const cData = typeof cityDataMap !== "undefined" && destination.city ? cityDataMap[destination.city] : null;
+    const legacyFoodBase = Number(destination.foodBase || destination.foodBudget?.mid || destination.dailyFoodCost || 0);
+    const foodBudget = normalizeFoodBudget(destination.foodBudget, legacyFoodBase, destination.currency || "TRY");
     return {
         id: destination.id || slugify(`${destination.city}-${destination.country}`),
         city: destination.city || "Yeni Şehir",
@@ -6875,12 +7131,28 @@ function normalizeDestination(destination) {
             standard: Number(destination.stay?.standard || 0),
             luxury: Number(destination.stay?.luxury || 0)
         },
-        foodBase: Number(destination.foodBase || 0),
+        foodBase: legacyFoodBase,
+        foodBudget: foodBudget,
         local: Number(destination.local || 0),
         extra: Number(destination.extra || 0),
         hardcodedEvents: cData?.events || [],
         hardcodedAttractions: cData?.attractions || [],
         hardcodedTips: cData?.tips || ""
+    };
+}
+
+function normalizeFoodBudget(foodBudget, fallbackFoodBase = 0, currency = "TRY") {
+    const mid = Number(foodBudget?.mid || fallbackFoodBase || 0);
+    const budget = Number(foodBudget?.budget || (mid ? mid * .85 : 0));
+    const luxury = Number(foodBudget?.luxury || (mid ? mid * 1.85 : 0));
+    return {
+        budget: Math.round(budget),
+        mid: Math.round(mid),
+        luxury: Math.round(luxury),
+        currency: foodBudget?.currency || currency || "TRY",
+        source: foodBudget?.source || (foodBudget ? "manual" : "legacy-foodBase"),
+        confidence: Number(foodBudget?.confidence ?? (mid ? .55 : .25)),
+        updatedAt: foodBudget?.updatedAt || null
     };
 }
 
