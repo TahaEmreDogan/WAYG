@@ -22,18 +22,41 @@ The project includes both a web app and a React Native / Expo mobile app.
 
 ```text
 .
-├── api/                         Vercel serverless API endpoints
-├── assets/                      Web images and SVG assets
-├── functions/                   Firebase Functions source
-├── mobile/                      Expo / React Native mobile app
-├── worker/                      Cloudflare Worker alternative
-├── app.js                       Main web app logic
-├── firebase.js                  Web Firebase initialization
-├── firebase.config.example.js   Example Firebase web config
-├── firestore.rules              Firestore security rules
-├── index.html                   Main web interface
-├── styles.css                   Main web styles
-└── mobile.css                   Web mobile responsive styles
+|-- api/                         Vercel serverless API endpoints
+|   |-- communityAssistant.js    Authenticated WAYG AI assistant endpoint
+|   |-- contact.js               Contact form endpoint
+|   |-- exploreCity.js           City exploration endpoint
+|   |-- moderateText.js          Community text moderation endpoint
+|   `-- restaurantPriceSnapshot.js
+|                                Admin cost-signal snapshot endpoint
+|-- assets/                      Web images and SVG assets
+|-- functions/                   Firebase Functions project
+|   |-- index.js                 Firebase Functions entry point
+|   |-- package.json             Functions dependencies and scripts
+|   `-- .env.example             Functions environment template
+|-- mobile/                      Expo / React Native mobile app
+|   |-- App.js                   Main mobile application
+|   |-- app.json                 Expo app configuration
+|   |-- eas.json                 EAS build configuration
+|   |-- assets/                  Mobile icons and splash assets
+|   |-- scripts/                 Android and Metro helper scripts
+|   |-- src/                     Mobile data, services, storage, and theme
+|   |-- package.json             Mobile dependencies and scripts
+|   `-- .env.example             Mobile environment template
+|-- worker/                      Cloudflare Worker alternative
+|   |-- wayg-ai-worker.js        Worker implementation
+|   |-- wrangler.toml            Worker deployment config
+|   `-- README.md                Worker notes
+|-- app.js                       Main web app logic
+|-- firebase.js                  Web Firebase initialization
+|-- firebase.config.example.js   Example Firebase web config
+|-- firebase.json                Firebase Hosting and Functions config
+|-- firestore.rules              Firestore security rules
+|-- index.html                   Main web interface
+|-- mobile.css                   Web mobile responsive styles
+|-- package.json                 Root web dependency manifest
+|-- styles.css                   Main web styles
+`-- vercel.json                  Vercel deployment config
 ```
 
 ## Local Setup
