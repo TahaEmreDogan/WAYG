@@ -2986,21 +2986,12 @@ async function loadDestinations() {
         }));
         const missing = defaultDestinations.filter(d => !loaded.some(l => l.id === d.id));
         if (missing.length > 0) {
-            console.log(`[WAYG] ${missing.length} yeni destinasyon sisteme ekleniyor...`);
-            const batch = db.batch();
-            missing.forEach(dest => {
-                batch.set(db.collection("destinations").doc(dest.id), dest);
-                loaded.push(dest);
-            });
-            await batch.commit();
+            loaded = loaded.concat(missing);
         }
         loaded.forEach(dest => {
             const defaultDest = defaultDestinations.find(d => d.id === dest.id);
             if (defaultDest && dest.image !== defaultDest.image) {
                 dest.image = defaultDest.image;
-                db.collection("destinations").doc(dest.id).update({
-                    image: defaultDest.image
-                }).catch(console.warn);
             }
         });
         state.destinations = loaded.map(normalizeDestination);

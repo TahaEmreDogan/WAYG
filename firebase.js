@@ -4,8 +4,10 @@ if (!firebaseConfig) {
     throw new Error("Firebase config missing. Copy firebase.config.example.js to firebase.config.js and fill your project values.");
 }
 
-firebase.initializeApp(firebaseConfig);
+if (!firebase.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+}
 
-const auth = firebase.auth();
+var auth = window.auth = firebase.auth();
 
-const db = firebase.firestore();
+var db = window.db = firebase.firestore();

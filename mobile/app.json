@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Where Are You Going (WAYG)",
+    "slug": "where-are-you-going-wayg",
+    "scheme": "wayg",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/WAYG.png",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "WAYG profil fotografi secmek icin galerine erisim ister."
+        }
+      ]
+    ],
+    "ios": {
+      "bundleIdentifier": "com.wayg.app",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.wayg.app",
+      "versionCode": 1,
+      "permissions": [
+        "INTERNET"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/WAYG.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

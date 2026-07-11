@@ -1,0 +1,36 @@
+{
+  "name": "wayg-mobile",
+  "version": "1.0.0",
+  "main": "index.js",
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~56.0.15",
+    "expo-haptics": "~56.0.3",
+    "expo-image-manipulator": "~56.0.21",
+    "expo-image-picker": "~56.0.20",
+    "expo-linear-gradient": "~56.0.4",
+    "expo-status-bar": "~56.0.4",
+    "firebase": "^12.15.0",
+    "lucide-react-native": "^1.22.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "0.85.3",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-svg": "15.15.4",
+    "react-native-web": "^0.21.2"
+  },
+  "scripts": {
+    "start": "expo start --clear",
+    "start:android-usb": "powershell -ExecutionPolicy Bypass -File scripts/start-android-usb.ps1",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "doctor": "npx expo-doctor",
+    "prebuild:android": "expo prebuild --platform android",
+    "build:android:local-apk": "cd android && gradlew.bat assembleRelease --no-daemon --console=plain",
+    "install:android:release": "powershell -ExecutionPolicy Bypass -File scripts/install-android-release.ps1",
+    "build:android": "npx eas-cli build --platform android --profile production",
+    "build:android:preview": "npx eas-cli build --platform android --profile preview"
+  },
+  "private": true
+}
