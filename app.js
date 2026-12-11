@@ -1,3 +1,9 @@
+const ADMIN_EMAIL = "admin@dgnlabs.app";
+
+function isDesignatedAdminEmail(email) {
+    return String(email || "").trim().toLowerCase() === ADMIN_EMAIL;
+}
+
 const rates = {
     TRY: {
         name: "Türk Lirası",
@@ -2852,8 +2858,8 @@ function updateThemeToggleButton() {
     if (icon) {
         icon.innerHTML = isDark ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.9 6.9 0 0 0 9.8 9.8Z"></path></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"></circle><path d="M12 2.5v2.2M12 19.3v2.2M21.5 12h-2.2M4.7 12H2.5M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6M18.7 18.7l-1.6-1.6M6.9 6.9 5.3 5.3"></path></svg>`;
     }
-    button.setAttribute("aria-label", isDark ? "Aydinlik temaya gec" : "Karanlik temaya gec");
-    button.setAttribute("title", isDark ? "Aydinlik tema" : "Karanlik tema");
+    button.setAttribute("aria-label", isDark ? "Aydınlık temaya geç" : "Karanlık temaya geç");
+    button.setAttribute("title", isDark ? "Aydınlık tema" : "Karanlık tema");
 }
 
 async function init() {
@@ -2863,15 +2869,20 @@ async function init() {
     const savedTheme = localStorage.getItem("wayg_theme") || "light";
     if (savedTheme === "dark") document.documentElement.setAttribute("data-theme", "dark");
     updateThemeToggleButton();
-    const firstAuthState = new Promise(resolve => {
-        auth.onAuthStateChanged(async firebaseUser => {
-            await handleAuthStateChange(firebaseUser);
-            if (!state.authReady) {
-                state.authReady = true;
-                resolve();
-            }
+    const firstAuthState = auth?.onAuthStateChanged
+        ? new Promise(resolve => {
+            auth.onAuthStateChanged(async firebaseUser => {
+                await handleAuthStateChange(firebaseUser);
+                if (!state.authReady) {
+                    state.authReady = true;
+                    resolve();
+                }
+            });
+        })
+        : Promise.resolve().then(() => {
+            state.authReady = true;
+            refreshAuthUI();
         });
-    });
     populateOriginSelect();
     populateDestinationSelect();
     populateAiPlannerDestinations();
@@ -2911,9 +2922,9 @@ async function handleAuthStateChange(firebaseUser) {
         const defaultName = firebaseUser.displayName || (email ? email.split("@")[0] : "Kullanıcı");
         state.currentUserProfile = doc.exists ? doc.data() : {
             name: defaultName,
-            role: "member",
             email: email
         };
+        state.currentUserProfile.role = isDesignatedAdminEmail(email) ? "admin" : "member";
         await syncPublicProfile(getCurrentUser());
         const [favDoc, likedDestinationIds] = await Promise.all([
             db.collection("favorites").doc(firebaseUser.uid).get(),
@@ -2934,6 +2945,10 @@ async function handleAuthStateChange(firebaseUser) {
 }
 
 async function loadRoutePrices() {
+    if (!db) {
+        state.routePrices = {};
+        return;
+    }
     try {
         const snapshot = await db.collection("routePrices").get();
         const prices = {};
@@ -2959,6 +2974,10 @@ async function loadRoutePrices() {
 }
 
 async function loadRestaurantPriceSnapshots() {
+    if (!db) {
+        state.restaurantPriceSnapshots = {};
+        return;
+    }
     try {
         const snapshot = await db.collection("restaurantsPriceSnapshot").get();
         const snapshots = {};
@@ -2978,6 +2997,10 @@ async function loadRestaurantPriceSnapshots() {
 }
 
 async function loadDestinations() {
+    if (!db) {
+        state.destinations = defaultDestinations.map(normalizeDestination);
+        return;
+    }
     try {
         const snapshot = await db.collection("destinations").get();
         let loaded = snapshot.docs.map(doc => ({
@@ -3019,7 +3042,7 @@ function initializeCustomSelects() {
         wrapper.className = "custom-select-container";
         select.parentNode.insertBefore(wrapper, select);
         wrapper.appendChild(select);
-        const isSearchableSelect = select.id === "originCity" || select.id === "destinationSelect" || select.id === "aiPlannerDestination";
+        const isSearchableSelect = select.id === "originCity" || select.id === "aiPlannerDestination";
         let searchInput = null;
         const trigger = document.createElement("div");
         trigger.className = "custom-select-trigger";
@@ -3195,14 +3218,14 @@ function getCompareAward(result, allResults, rating) {
 function openEditPlanModal() {
     const result = state.currentResult;
     if (!result) {
-        toast("Once bir plan hesaplayin.", "warning");
+        toast("Önce bir plan hesaplayın.", "warning");
         return;
     }
     const modal = qs("#destinationModal");
     const body = qs("#modalBody");
     if (!modal || !body) return;
     const itinerary = result.itinerary || generateItinerary(result);
-    body.innerHTML = `\n    <div class="plan-edit-modal">\n      <p class="eyebrow">Plan Duzenle</p>\n      <h2>${escapeHtml(result.destination.city)} gunluk rota</h2>\n      <form id="planEditForm" class="plan-edit-form">\n        ${itinerary.map(item => `\n          <fieldset class="plan-edit-day">\n            <legend>Gun ${item.day}</legend>\n            <label>Baslik<input name="title-${item.day}" value="${escapeAttribute(item.title)}" /></label>\n            <label>Sabah<textarea name="morning-${item.day}" rows="2">${escapeHtml(item.morning)}</textarea></label>\n            <label>Ogle<textarea name="afternoon-${item.day}" rows="2">${escapeHtml(item.afternoon)}</textarea></label>\n            <label>Aksam<textarea name="evening-${item.day}" rows="2">${escapeHtml(item.evening)}</textarea></label>\n          </fieldset>\n        `).join("")}\n        <div class="community-form-actions">\n          <button class="ghost-btn" type="button" id="modalCancelBtn">Vazgec</button>\n          <button class="primary-btn" type="submit">Plani Kaydet</button>\n        </div>\n      </form>\n    </div>\n  `;
+    body.innerHTML = `\n    <div class="plan-edit-modal">\n      <p class="eyebrow">Planı Düzenle</p>\n      <h2>${escapeHtml(result.destination.city)} günlük rota</h2>\n      <form id="planEditForm" class="plan-edit-form">\n        ${itinerary.map(item => `\n          <fieldset class="plan-edit-day">\n            <legend>Gün ${item.day}</legend>\n            <label>Başlık<input name="title-${item.day}" value="${escapeAttribute(item.title)}" /></label>\n            <label>Sabah<textarea name="morning-${item.day}" rows="2">${escapeHtml(item.morning)}</textarea></label>\n            <label>Öğle<textarea name="afternoon-${item.day}" rows="2">${escapeHtml(item.afternoon)}</textarea></label>\n            <label>Akşam<textarea name="evening-${item.day}" rows="2">${escapeHtml(item.evening)}</textarea></label>\n          </fieldset>\n        `).join("")}\n        <div class="community-form-actions">\n          <button class="ghost-btn" type="button" id="modalCancelBtn">Vazgeç</button>\n          <button class="primary-btn" type="submit">Planı Kaydet</button>\n        </div>\n      </form>\n    </div>\n  `;
     modal.classList.remove("is-hidden");
     qs("#planEditForm", body)?.addEventListener("submit", event => {
         event.preventDefault();
@@ -3217,7 +3240,7 @@ function openEditPlanModal() {
         state.currentResult = result;
         renderResult(result, qs("#resultCurrency")?.value || "TRY");
         modal.classList.add("is-hidden");
-        toast("Plan guncellendi.", "success");
+        toast("Plan güncellendi.", "success");
     });
 }
 
@@ -3296,7 +3319,7 @@ function downloadShareImage(result) {
     ctx.font = "500 28px Arial";
     let y = 680;
     (result.itinerary || generateItinerary(result)).slice(0, 4).forEach(item => {
-        wrapCanvasText(ctx, `Gun ${item.day}: ${item.title}`, 110, y, 850, 34);
+        wrapCanvasText(ctx, `Gün ${item.day}: ${item.title}`, 110, y, 850, 34);
         y += 72;
     });
     ctx.font = "600 28px Arial";
@@ -3329,7 +3352,7 @@ function planCommentsKey(result) {
 
 function planCommentsHTML(result) {
     const comments = JSON.parse(localStorage.getItem(planCommentsKey(result)) || "[]");
-    return `\n    <section class="plan-comments-card">\n      <div class="itinerary-header">\n        <div>\n          <p class="eyebrow">Ortak Plan</p>\n          <h3>Arkadas yorumlari</h3>\n        </div>\n        <span class="summary-pill">${comments.length} yorum</span>\n      </div>\n      <div id="planCommentsList" class="plan-comments-list">\n        ${comments.length ? comments.map(comment => `<div><strong>${escapeHtml(comment.name)}</strong><p>${escapeHtml(comment.text)}</p></div>`).join("") : `<p class="muted">Bu plana henuz yorum yok.</p>`}\n      </div>\n      <form id="planCommentForm" class="plan-comment-form">\n        <input name="name" maxlength="32" placeholder="Adin" value="Arkadas" />\n        <textarea name="text" rows="2" maxlength="240" placeholder="Plan hakkinda yorum yaz..."></textarea>\n        <button class="primary-btn" type="submit">Yorum Ekle</button>\n      </form>\n    </section>\n  `;
+    return `\n    <section class="plan-comments-card">\n      <div class="itinerary-header">\n        <div>\n          <p class="eyebrow">Ortak Plan</p>\n          <h3>Arkadaş yorumları</h3>\n        </div>\n        <span class="summary-pill">${comments.length} yorum</span>\n      </div>\n      <div id="planCommentsList" class="plan-comments-list">\n        ${comments.length ? comments.map(comment => `<div><strong>${escapeHtml(comment.name)}</strong><p>${escapeHtml(comment.text)}</p></div>`).join("") : `<p class="muted">Bu plana henüz yorum yok.</p>`}\n      </div>\n      <form id="planCommentForm" class="plan-comment-form">\n        <input name="name" maxlength="32" placeholder="Adın" value="Arkadaş" />\n        <textarea name="text" rows="2" maxlength="240" placeholder="Plan hakkında yorum yaz..."></textarea>\n        <button class="primary-btn" type="submit">Yorum Ekle</button>\n      </form>\n    </section>\n  `;
 }
 
 function bindPlanCommentForm(result) {
@@ -3338,7 +3361,7 @@ function bindPlanCommentForm(result) {
         const form = event.currentTarget;
         const data = new FormData(form);
         const text = String(data.get("text") || "").trim();
-        const name = String(data.get("name") || "Arkadas").trim();
+        const name = String(data.get("name") || "Arkadaş").trim();
         if (text.length < 2) {
             toast("Yorum biraz daha aciklayici olmali.", "warning");
             return;
@@ -3436,7 +3459,7 @@ const parseTripDateText = value => {
         ara: "12"
     };
     const parsed = [];
-    const matcher = /(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]{3,})\s+(\d{4})/g;
+    const matcher = /(\d{1,2})\s+([A-Za-zÇŞİÖŞÜçğıöşü]{3,})\s+(\d{4})/g;
     let match;
     while (match = matcher.exec(text)) {
         const month = monthMap[normalizeText(match[2]).slice(0, 3)];
@@ -3459,7 +3482,7 @@ const getSelectedTripDates = () => {
     if (selectedDates.length) {
         return selectedDates.map(date => picker.formatDate(date, "Y-m-d"));
     }
-    return String(input?.value || input?._flatpickr?.altInput?.value || "").split(/\s+(?:to|-|â€“|â€”|ile)\s+/i).map(part => part.trim()).filter(Boolean);
+    return String(input?.value || input?._flatpickr?.altInput?.value || "").split(/\s+(?:to|-|–|—|ile)\s+/i).map(part => part.trim()).filter(Boolean);
 };
 
 function bindEvents() {
@@ -3585,6 +3608,7 @@ function bindEvents() {
     qs("#converterForm")?.addEventListener("submit", handleConverterSubmit);
     qs("#loginForm")?.addEventListener("submit", handleLogin);
     qs("#registerForm")?.addEventListener("submit", handleRegister);
+    qsa("[data-google-auth]").forEach(btn => btn.addEventListener("click", handleGoogleAuth));
     setupPasswordTools();
     qs("#forgotPasswordBtn")?.addEventListener("click", () => {
         qs(".auth-tabs")?.classList.add("is-hidden");
@@ -3684,7 +3708,7 @@ function handleDocumentClick(event) {
         const modal = qs("#destinationModal");
         const body = qs("#modalBody");
         if (modal && body) {
-            body.innerHTML = `<div class="content-photo-lightbox"><button class="content-photo-close" type="button" id="modalCloseBtn" aria-label="Kapat">x</button><img src="${escapeAttribute(lightboxTarget.dataset.lightboxSrc)}" alt="Foto�raf" /></div>`;
+            body.innerHTML = `<div class="content-photo-lightbox"><button class="content-photo-close" type="button" id="modalCloseBtn" aria-label="Kapat">x</button><img src="${escapeAttribute(lightboxTarget.dataset.lightboxSrc)}" alt="Fotoğraf" /></div>`;
             modal.classList.remove("is-hidden");
         }
         return;
@@ -3714,6 +3738,8 @@ function handleDocumentClick(event) {
     const routeTarget = event.target.closest("[data-route]");
     if (routeTarget) {
         event.preventDefault();
+        qs("#userMenuBtn")?.setAttribute("aria-expanded", "false");
+        userDropdown?.classList.add("is-hidden");
         showPage(routeTarget.dataset.route);
         return;
     }
@@ -4647,7 +4673,7 @@ function makeIcsDate(date) {
 
 function downloadCalendarFile(result) {
     if (!result) {
-        toast("Once bir plan hesaplayin.", "warning");
+        toast("Önce bir plan hesaplayın.", "warning");
         return;
     }
     const start = getSelectedTripDates()[0] || result.createdAt || (new Date).toISOString();
@@ -4658,8 +4684,8 @@ function downloadCalendarFile(result) {
         date.setDate(startDate.getDate() + idx);
         const end = new Date(date);
         end.setHours(end.getHours() + 8);
-        const description = `Sabah: ${item.morning}\\nOgle: ${item.afternoon}\\nAksam: ${item.evening}`;
-        return [ "BEGIN:VEVENT", `UID:${result.id || makeId()}-${idx}@wayg`, `DTSTAMP:${makeIcsDate(new Date)}`, `DTSTART:${makeIcsDate(date)}`, `DTEND:${makeIcsDate(end)}`, `SUMMARY:WAYG Gun ${item.day}: ${item.title}`, `DESCRIPTION:${description.replace(/\n/g, "\\\\n")}`, `LOCATION:${result.destination.city}, ${result.destination.country}`, "END:VEVENT" ].join("\r\n");
+        const description = `Sabah: ${item.morning}\\nÖğle: ${item.afternoon}\\nAkşam: ${item.evening}`;
+        return [ "BEGIN:VEVENT", `UID:${result.id || makeId()}-${idx}@wayg`, `DTSTAMP:${makeIcsDate(new Date)}`, `DTSTART:${makeIcsDate(date)}`, `DTEND:${makeIcsDate(end)}`, `SUMMARY:WAYG Gün ${item.day}: ${item.title}`, `DESCRIPTION:${description.replace(/\n/g, "\\\\n")}`, `LOCATION:${result.destination.city}, ${result.destination.country}`, "END:VEVENT" ].join("\r\n");
     }).join("\r\n");
     const ics = [ "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//WAYG//Travel Plan//TR", events, "END:VCALENDAR" ].join("\r\n");
     const blob = new Blob([ ics ], {
@@ -4679,7 +4705,7 @@ function planNotesKey(result) {
 function openPlanNotesModal() {
     const result = state.currentResult;
     if (!result) {
-        toast("Once bir plan hesaplayin.", "warning");
+        toast("Önce bir plan hesaplayın.", "warning");
         return;
     }
     const key = planNotesKey(result);
@@ -4687,7 +4713,7 @@ function openPlanNotesModal() {
     const modal = qs("#destinationModal");
     const body = qs("#modalBody");
     if (!modal || !body) return;
-    body.innerHTML = `\n    <div class="plan-notes-modal">\n      <p class="eyebrow">Gezi Notlari</p>\n      <h2>${escapeHtml(result.destination.city)} plan notlari</h2>\n      <form id="planNotesForm" class="plan-notes-form">\n        <label>Otel / konaklama<input name="hotel" value="${escapeAttribute(saved.hotel || "")}" placeholder="Otel adi, adres veya rezervasyon no" /></label>\n        <label>Ulasim bilgisi<input name="transport" value="${escapeAttribute(saved.transport || "")}" placeholder="Ucus kodu, otobus saati, transfer" /></label>\n        <label>Restoran / linkler<textarea name="links" rows="3" placeholder="Gitmek istedigin yerler">${escapeHtml(saved.links || "")}</textarea></label>\n        <label>Serbest not<textarea name="notes" rows="5" placeholder="Aklina gelen her sey">${escapeHtml(saved.notes || "")}</textarea></label>\n        <div class="community-form-actions">\n          <button class="ghost-btn" type="button" id="modalCancelBtn">Vazgec</button>\n          <button class="primary-btn" type="submit">Notlari Kaydet</button>\n        </div>\n      </form>\n    </div>\n  `;
+    body.innerHTML = `\n    <div class="plan-notes-modal">\n      <p class="eyebrow">Gezi Notlari</p>\n      <h2>${escapeHtml(result.destination.city)} plan notlari</h2>\n      <form id="planNotesForm" class="plan-notes-form">\n        <label>Otel / konaklama<input name="hotel" value="${escapeAttribute(saved.hotel || "")}" placeholder="Otel adi, adres veya rezervasyon no" /></label>\n        <label>Ulasim bilgisi<input name="transport" value="${escapeAttribute(saved.transport || "")}" placeholder="Ucus kodu, otobus saati, transfer" /></label>\n        <label>Restoran / linkler<textarea name="links" rows="3" placeholder="Gitmek istedigin yerler">${escapeHtml(saved.links || "")}</textarea></label>\n        <label>Serbest not<textarea name="notes" rows="5" placeholder="Aklina gelen her sey">${escapeHtml(saved.notes || "")}</textarea></label>\n        <div class="community-form-actions">\n          <button class="ghost-btn" type="button" id="modalCancelBtn">Vazgeç</button>\n          <button class="primary-btn" type="submit">Notlari Kaydet</button>\n        </div>\n      </form>\n    </div>\n  `;
     modal.classList.remove("is-hidden");
     qs("#planNotesForm", body)?.addEventListener("submit", event => {
         event.preventDefault();
@@ -4701,7 +4727,7 @@ function openPlanNotesModal() {
 function openPriceAlertModal() {
     const result = state.currentResult;
     if (!result) {
-        toast("Once bir plan hesaplayin.", "warning");
+        toast("Önce bir plan hesaplayın.", "warning");
         return;
     }
     const key = `wayg_price_alerts`;
@@ -4790,14 +4816,14 @@ function openTripMatchModal() {
     if (!modal || !body) return;
     
     const labelTitle = state.lang === "tr" ? "Mini Test" : "Mini Quiz";
-    const labelHeading = state.lang === "tr" ? "Bana uygun sehir bul" : "Find a city for me";
-    const labelInterest = state.lang === "tr" ? "Ilgi alani" : "Interest";
-    const labelInterestCulture = state.lang === "tr" ? "Kultur / tarih" : "Culture / History";
-    const labelInterestNature = state.lang === "tr" ? "Doga / manzara" : "Nature / Scenery";
-    const labelInterestFood = state.lang === "tr" ? "Yeme-icme" : "Food & Dining";
+    const labelHeading = state.lang === "tr" ? "Bana uygun şehir bul" : "Find a city for me";
+    const labelInterest = state.lang === "tr" ? "İlgi alanı" : "Interest";
+    const labelInterestCulture = state.lang === "tr" ? "Kültür / tarih" : "Culture / History";
+    const labelInterestNature = state.lang === "tr" ? "Doğa / manzara" : "Nature / Scenery";
+    const labelInterestFood = state.lang === "tr" ? "Yeme-içme" : "Food & Dining";
     const labelInterestBeach = state.lang === "tr" ? "Deniz / sahil" : "Beach & Coast";
     
-    const labelBudget = state.lang === "tr" ? "Butce" : "Budget";
+    const labelBudget = state.lang === "tr" ? "Bütçe" : "Budget";
     const labelBudgetLow = state.lang === "tr" ? "Ekonomik" : "Economy";
     const labelBudgetMid = state.lang === "tr" ? "Dengeli" : "Balanced";
     const labelBudgetHigh = state.lang === "tr" ? "Konforlu" : "Comfort/Luxury";
@@ -4807,16 +4833,16 @@ function openTripMatchModal() {
     const labelPaceActive = state.lang === "tr" ? "Aktif" : "Active";
     
     const labelVisa = state.lang === "tr" ? "Vize tercihi" : "Visa preference";
-    const labelVisaEasy = state.lang === "tr" ? "Kolay / vizesiz / yurt ici" : "Easy / Visa-Free / Domestic";
+    const labelVisaEasy = state.lang === "tr" ? "Kolay / vizesiz / yurt içi" : "Easy / Visa-Free / Domestic";
     const labelVisaAny = state.lang === "tr" ? "Fark etmez" : "No preference";
     
     const labelSeason = state.lang === "tr" ? "Mevsim" : "Season";
     const labelSeasonSpring = state.lang === "tr" ? "Bahar" : "Spring";
     const labelSeasonSummer = state.lang === "tr" ? "Yaz" : "Summer";
-    const labelSeasonWinter = state.lang === "tr" ? "Kis" : "Winter";
+    const labelSeasonWinter = state.lang === "tr" ? "Kış" : "Winter";
     
-    const labelBtn = state.lang === "tr" ? "Onerileri Goster" : "Show Recommendations";
-    const calcBtnText = state.lang === "tr" ? "Bu rotayi hesapla" : "Calculate this route";
+    const labelBtn = state.lang === "tr" ? "Önerileri Göster" : "Show Recommendations";
+    const calcBtnText = state.lang === "tr" ? "Bu rotayı hesapla" : "Calculate this route";
 
     body.innerHTML = `
     <div class="trip-match-modal">
@@ -5809,7 +5835,7 @@ function updateLikedDestinationPreference(destinationId, rating) {
 
 async function loadReviews(destinationId) {
     try {
-        const snapshot = await db.collection("reviews").where("destinationId", "==", destinationId).get();
+        const snapshot = await db.collection("reviews").where("destinationId", "==", destinationId).where("status", "==", "published").get();
         let docs = snapshot.docs.map(d => ({
             id: d.id,
             ...d.data()
@@ -5837,7 +5863,7 @@ async function loadReviews(destinationId) {
 
 async function getAverageRating(destinationId) {
     try {
-        const snapshot = await db.collection("reviews").where("destinationId", "==", destinationId).get();
+        const snapshot = await db.collection("reviews").where("destinationId", "==", destinationId).where("status", "==", "published").get();
         if (snapshot.empty) return {
             avg: null,
             count: 0
@@ -5902,7 +5928,7 @@ async function saveReview(destinationId, rating, text, photoURL = "") {
                 error: "Yorumunuz içerik kurallarına takıldı. Lütfen düzenleyip tekrar deneyin."
             };
         }
-        const existingReview = await db.collection("reviews").where("destinationId", "==", destinationId).get();
+        const existingReview = await db.collection("reviews").where("destinationId", "==", destinationId).where("userId", "==", userId).get();
         const alreadyReviewed = existingReview.docs.some(doc => doc.data().userId === userId);
         if (alreadyReviewed) {
             return {
@@ -5941,7 +5967,7 @@ function reviewsHTML(reviews, destId) {
     const reviewsWord = isEn ? (reviews.length === 1 ? "review" : "reviews") : "yorum";
     const emptyStateText = isEn ? "No reviews yet. Be the first to write one!" : "Henüz yorum yok. İlk yorumu sen yaz!";
     const placeholderText = isEn ? "Share your experience..." : "Deneyimini paylaş...";
-    const addPhotoText = isEn ? "Add photo" : "Fotograf ekle";
+    const addPhotoText = isEn ? "Add photo" : "Fotoğraf ekle";
     const submitText = isEn ? "Send Review" : "Yorum Gönder";
     
     return `\n    <section class="detail-extra-card full-width" style="margin-top:12px;">\n      <div class="reviews-header">\n        <h4>${headerTitle}</h4>\n        ${avgRating ? `<span class="review-avg">★ ${avgRating} <span class="muted" style="font-size:0.8rem;">(${reviews.length} ${reviewsWord})</span></span>` : ""}\n      </div>\n      ${reviews.length ? reviews.map(r => `\n        <div class="review-item">\n          ${reviewAvatarHTML(r)}\n          <div class="review-content">\n            <div class="review-meta">\n              <strong>${escapeHtml(getDisplayName({
@@ -6088,7 +6114,7 @@ function checklistHTML(destId, styleKey) {
     });
     if (month <= 2 || month === 12) smartItems.push({
         id: "winter-layer",
-        text: "Kislik katmanli kiyafet"
+        text: "Kışlik katmanli kiyafet"
     });
     if (month >= 6 && month <= 8) smartItems.push({
         id: "summer-kit",
@@ -6334,6 +6360,12 @@ function isValidPersonName(name) {
     return /^\p{L}+(?:\s+\p{L}+)*$/u.test(String(name || "").trim());
 }
 
+function ensureFirebaseAvailable() {
+    if (auth && db) return true;
+    toast("Giriş ve kayıt servisi şu anda kullanılamıyor. Seyahat araçlarını üye olmadan kullanabilirsiniz.", "warning");
+    return false;
+}
+
 async function handleProfileSubmit(event) {
     event.preventDefault();
     const user = auth.currentUser;
@@ -6481,11 +6513,13 @@ function getFavoriteIds() {
 
 function handleLogin(event) {
     event.preventDefault();
+    if (!ensureFirebaseAvailable()) return;
     loginAs(qs("#loginEmail").value.trim().toLowerCase(), qs("#loginPassword").value);
 }
 
 function handleForgotPasswordSubmit(event) {
     event.preventDefault();
+    if (!ensureFirebaseAvailable()) return;
     const email = qs("#forgotPasswordEmail").value.trim().toLowerCase();
     if (!email) return;
     const submitBtn = event.target.querySelector("button[type='submit']");
@@ -6519,6 +6553,7 @@ function handleForgotPasswordSubmit(event) {
 
 function handleConfirmResetPasswordSubmit(event) {
     event.preventDefault();
+    if (!ensureFirebaseAvailable()) return;
     const oobCode = qs("#resetOobCode").value;
     const newPassword = qs("#newPasswordInput").value;
     const newPasswordConfirm = qs("#newPasswordConfirmInput").value;
@@ -6572,7 +6607,58 @@ function showResetPasswordForm(oobCode) {
     }
 }
 
+async function ensureSignedInUserProfile(firebaseUser) {
+    if (!firebaseUser) return;
+    const email = firebaseUser.email || "";
+    const name = firebaseUser.displayName || (email ? email.split("@")[0] : "Gezgin");
+    const userRef = db.collection("users").doc(firebaseUser.uid);
+    const userDoc = await userRef.get();
+    const existingProfile = userDoc.exists ? userDoc.data() : {};
+    const payload = {
+        name,
+        email,
+        photoURL: firebaseUser.photoURL || "",
+        role: isDesignatedAdminEmail(email) ? "admin" : "member",
+        subscription: existingProfile.subscription || {
+            planId: "free",
+            provider: "none",
+            status: "active"
+        },
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    if (userDoc.exists) {
+        await userRef.set(payload, { merge: true });
+    } else {
+        await userRef.set({
+            ...payload,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+    }
+    if (typeof syncPublicProfile === "function") {
+        await syncPublicProfile({
+            uid: firebaseUser.uid,
+            name,
+            photoURL: firebaseUser.photoURL || ""
+        });
+    }
+}
+
+async function handleGoogleAuth() {
+    if (!ensureFirebaseAvailable()) return;
+    try {
+        await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+        const result = await auth.signInWithPopup(googleProvider);
+        await ensureSignedInUserProfile(result.user);
+        toast("Google ile giris yapildi.", "success");
+        showPage("home");
+    } catch (err) {
+        if (err?.code === "auth/popup-closed-by-user") return;
+        toast("Google giris hatasi: " + (err.message || "Tekrar deneyin."), "error");
+    }
+}
+
 async function loginAs(email, password) {
+    if (!ensureFirebaseAvailable()) return;
     try {
         const rememberMe = qs("#rememberMe")?.checked;
         const persistence = rememberMe
@@ -6580,13 +6666,6 @@ async function loginAs(email, password) {
             : firebase.auth.Auth.Persistence.SESSION;
         await auth.setPersistence(persistence);
         await auth.signInWithEmailAndPassword(email, password);
-        
-        if (auth.currentUser && !auth.currentUser.emailVerified) {
-            await auth.signOut();
-            toast("Lütfen giriş yapmadan önce e-posta adresinizi doğrulayın.", "warning");
-            return;
-        }
-        
         if (auth.currentUser) {
             const userDoc = await db.collection("users").doc(auth.currentUser.uid).get();
             if (!userDoc.exists) {
@@ -6594,6 +6673,11 @@ async function loginAs(email, password) {
                     name: auth.currentUser.displayName || email.split('@')[0],
                     email: email,
                     role: "member",
+                    subscription: {
+                        planId: "free",
+                        provider: "none",
+                        status: "active"
+                    },
                     createdAt: firebase.firestore.FieldValue.serverTimestamp()
                 });
                 if (typeof syncPublicProfile === "function") {
@@ -6604,6 +6688,7 @@ async function loginAs(email, password) {
                     });
                 }
             }
+            await ensureSignedInUserProfile(auth.currentUser);
         }
 
         if (rememberMe) {
@@ -6625,6 +6710,7 @@ async function loginAs(email, password) {
 
 async function handleRegister(event) {
     event.preventDefault();
+    if (!ensureFirebaseAvailable()) return;
     const name = qs("#registerName").value.trim();
     const email = qs("#registerEmail").value.trim().toLowerCase();
     const password = qs("#registerPassword").value;
@@ -6658,6 +6744,7 @@ async function handleRegister(event) {
 }
 
 async function logout() {
+    if (!ensureFirebaseAvailable()) return;
     await auth.signOut();
     showPage("home");
     toast("Çıkış yapıldı.");
@@ -6733,7 +6820,7 @@ function getCurrentUser() {
 }
 
 function isAdmin() {
-    return state.currentUserProfile?.role === "admin";
+    return isDesignatedAdminEmail(state.currentUser?.email);
 }
 
 async function handleAdminSubmit(event) {
@@ -6795,7 +6882,7 @@ function renderAdminTable() {
         const snapshot = getRestaurantPriceSnapshot(destination);
         const food = destination.foodBudget || normalizeFoodBudget(null, destination.foodBase, destination.currency);
         const googleText = snapshot?.restaurantPriceLevelAvg ? `${Number(snapshot.restaurantPriceLevelAvg).toFixed(2)} / ${snapshot.sampleCount || 0} mekan` : "Yok";
-        return `\n        <tr>\n          <td><strong>${escapeHtml(destination.city)}, ${escapeHtml(destination.country)}</strong><br><span class="muted">${escapeHtml(destination.currency)}</span></td>\n          <td>${formatTRY(destination.transport.plane || 0)}</td>\n          <td>${formatCurrency(destination.stay.standard, destination.currency)}</td>\n          <td>${formatCurrency(food.mid || destination.foodBase || 0, food.currency || destination.currency)}</td>\n          <td>${escapeHtml(googleText)}<br><span class="muted">Conf: ${Number(snapshot?.confidence || 0).toFixed(2)}</span></td>\n          <td>\n            <div class="inline-actions">\n              <button class="ghost-btn" type="button" data-admin-edit="${escapeAttribute(destination.id)}">DÃ¼zenle</button>\n              <button class="ghost-btn" type="button" data-admin-google-update="${escapeAttribute(destination.id)}">Google</button>\n              <button class="ghost-btn" type="button" data-admin-delete="${escapeAttribute(destination.id)}">Sil</button>\n            </div>\n          </td>\n        </tr>\n      `;
+        return `\n        <tr>\n          <td><strong>${escapeHtml(destination.city)}, ${escapeHtml(destination.country)}</strong><br><span class="muted">${escapeHtml(destination.currency)}</span></td>\n          <td>${formatTRY(destination.transport.plane || 0)}</td>\n          <td>${formatCurrency(destination.stay.standard, destination.currency)}</td>\n          <td>${formatCurrency(food.mid || destination.foodBase || 0, food.currency || destination.currency)}</td>\n          <td>${escapeHtml(googleText)}<br><span class="muted">Conf: ${Number(snapshot?.confidence || 0).toFixed(2)}</span></td>\n          <td>\n            <div class="inline-actions">\n              <button class="ghost-btn" type="button" data-admin-edit="${escapeAttribute(destination.id)}">Düzenle</button>\n              <button class="ghost-btn" type="button" data-admin-google-update="${escapeAttribute(destination.id)}">Google</button>\n              <button class="ghost-btn" type="button" data-admin-delete="${escapeAttribute(destination.id)}">Sil</button>\n            </div>\n          </td>\n        </tr>\n      `;
     }).join("");
 }
 
@@ -6858,7 +6945,7 @@ async function loadAdminModerationQueue() {
             container.innerHTML = `<p class="muted">İçerik bulunamadı.</p>`;
             return;
         }
-        container.innerHTML = limited.map(item => `\n      <div class="mini-item" style="align-items:flex-start; gap:10px; flex-direction:column;">\n        <div style="display:flex; gap:10px; width: 100%;">\n          ${item.userPhoto ? `<img src="${escapeAttribute(item.userPhoto)}" alt="Profil" style="width:40px;height:40px;border-radius:50%;object-fit:cover;" />` : `<span class="review-avatar review-avatar-fallback">${escapeHtml(getInitials(item.user))}</span>`}\n        <div style="flex:1;">\n          <strong>${escapeHtml(item.user)} · ${item.type === "review" ? "Yorum" : item.type === "topic" ? "Topluluk" : "Yanıt"}</strong>\n          ${item.status === "pending" ? `<span class="topic-badge" style="margin-left:8px;">Onay bekliyor</span>` : ""}\n          <div class="muted" style="font-size:0.78rem;">${formatReviewDate(item.createdAt)}</div>\n          <p style="margin:6px 0 0;">${escapeHtml((item.text || "").slice(0, 220))}</p>\n        </div>\n        <div class="inline-actions">\n          ${item.status === "pending" ? `<button class="primary-btn" type="button" data-mod-approve="${escapeAttribute(item.id)}" data-mod-type="${escapeAttribute(item.type)}">Onayla</button>` : ""}\n          <button class="ghost-btn" type="button" data-mod-delete="${escapeAttribute(item.id)}" data-mod-type="${escapeAttribute(item.type)}">Kaldır</button>\n        </div>\n        </div>\n        ${item.photo ? `<div class="moderation-photo-preview"><div class="muted" style="font-size:0.78rem;font-weight:800;margin-bottom:6px;">Eklenen fotograf</div><img class="content-photo content-photo-wide" src="${escapeAttribute(item.photo)}" alt="Icerik fotografi" data-lightbox-src="${escapeAttribute(item.photo)}" /></div>` : ""}\n      </div>\n    `).join("");
+        container.innerHTML = limited.map(item => `\n      <div class="mini-item" style="align-items:flex-start; gap:10px; flex-direction:column;">\n        <div style="display:flex; gap:10px; width: 100%;">\n          ${item.userPhoto ? `<img src="${escapeAttribute(item.userPhoto)}" alt="Profil" style="width:40px;height:40px;border-radius:50%;object-fit:cover;" />` : `<span class="review-avatar review-avatar-fallback">${escapeHtml(getInitials(item.user))}</span>`}\n        <div style="flex:1;">\n          <strong>${escapeHtml(item.user)} · ${item.type === "review" ? "Yorum" : item.type === "topic" ? "Topluluk" : "Yanıt"}</strong>\n          ${item.status === "pending" ? `<span class="topic-badge" style="margin-left:8px;">Onay bekliyor</span>` : ""}\n          <div class="muted" style="font-size:0.78rem;">${formatReviewDate(item.createdAt)}</div>\n          <p style="margin:6px 0 0;">${escapeHtml((item.text || "").slice(0, 220))}</p>\n        </div>\n        <div class="inline-actions">\n          ${item.status === "pending" ? `<button class="primary-btn" type="button" data-mod-approve="${escapeAttribute(item.id)}" data-mod-type="${escapeAttribute(item.type)}">Onayla</button>` : ""}\n          <button class="ghost-btn" type="button" data-mod-delete="${escapeAttribute(item.id)}" data-mod-type="${escapeAttribute(item.type)}">Kaldır</button>\n        </div>\n        </div>\n        ${item.photo ? `<div class="moderation-photo-preview"><div class="muted" style="font-size:0.78rem;font-weight:800;margin-bottom:6px;">Eklenen fotograf</div><img class="content-photo content-photo-wide" src="${escapeAttribute(item.photo)}" alt="İçerik fotoğrafı" data-lightbox-src="${escapeAttribute(item.photo)}" /></div>` : ""}\n      </div>\n    `).join("");
     } catch (err) {
         console.error("Admin moderation load error:", err);
         container.innerHTML = `<p class="muted">Moderasyon verileri yüklenemedi.</p>`;
@@ -6880,11 +6967,11 @@ async function approveModerationItem(type, id) {
                 status: "published"
             });
         }
-        toast("Icerik onaylandi.", "success");
+        toast("İçerik onaylandı.", "success");
         await loadAdminModerationQueue();
     } catch (err) {
         console.error("Approve moderation item error:", err);
-        toast("Icerik onaylanamadi.", "error");
+        toast("İçerik onaylanamadı.", "error");
     }
 }
 
@@ -7047,17 +7134,17 @@ async function handleContactSubmit(event) {
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
     };
     if (!messageData.name || !messageData.email || !messageData.message) {
-        toast("Lutfen tum iletisim alanlarini doldurun.", "warning");
+        toast("Lütfen tüm iletişim alanlarını doldurun.", "warning");
         return;
     }
     const contactModeration = await moderateText(messageData.message, "contact_message");
     if (!contactModeration?.ok) {
-        toast("Mesajiniz icerik kurallarina takildi. Lutfen duzenleyip tekrar deneyin.", "error");
+        toast("Mesajınız içerik kurallarına takıldı. Lütfen düzenleyip tekrar deneyin.", "error");
         return;
     }
     if (button) {
         button.disabled = true;
-        button.textContent = "Gonderiliyor...";
+        button.textContent = "Gönderiliyor...";
     }
     if (status) status.textContent = "";
     try {
@@ -7067,17 +7154,17 @@ async function handleContactSubmit(event) {
         }
         form.reset();
         if (status) {
-            status.textContent = CONTACT_API_ENDPOINT ? "Mesaj gonderildi! E-posta kutunuza dusecek." : "Mesaj kaydedildi. E-posta servisi ayarlan?nca mail de gonderilecek.";
+            status.textContent = CONTACT_API_ENDPOINT ? "Mesaj gönderildi. E-posta kutunuza düşecek." : "Mesaj kaydedildi. E-posta servisi ayarlanınca e-posta da gönderilecek.";
         }
-        toast(CONTACT_API_ENDPOINT ? "Mesaj gonderildi." : "Mesaj kaydedildi.");
+        toast(CONTACT_API_ENDPOINT ? "Mesaj gönderildi." : "Mesaj kaydedildi.");
     } catch (err) {
         console.error("Contact submit error:", err);
-        if (status) status.textContent = "Mesaj gonderilemedi. Lutfen tekrar deneyin.";
-        toast("Mesaj gonderilemedi: " + (err.message || "Bilinmeyen hata"), "error");
+        if (status) status.textContent = "Mesaj gönderilemedi. Lütfen tekrar deneyin.";
+        toast("Mesaj gönderilemedi: " + (err.message || "Bilinmeyen hata"), "error");
     } finally {
         if (button) {
             button.disabled = false;
-            button.textContent = "Gonder";
+            button.textContent = "Gönder";
         }
     }
 }
@@ -7292,7 +7379,7 @@ function renderExplorePage(filterDate) {
             ...dest,
             filteredEvents: dest.hardcodedEvents.filter(ev => eventMatchesDate(ev, filterDate))
         })).filter(dest => dest.filteredEvents.length > 0);
-        const label = filterDate ? `📅 ${monthNames[parseInt(filterDate.split("-")[1], 10)]} Ayında Etkinlikler` : "🎉 Yaklaşan Etkinliklerle Öne Çıkan Şehirler";
+        const label = filterDate ? `📅 ${monthNames[parseInt(filterDate.split("-")[1], 10)]} Ayında Etkinlikler` : "🔎 Yaklaşan Etkinliklerle Öne Çıkan Şehirler";
         const subLabel = filterDate ? `Seçilen ay için etkinliği olan şehirler listeleniyor.` : "Keşfetmek istediğiniz bir şehri yukarıdaki arama kutusundan arayın veya aşağıdaki şehirlerden birine tıklayın.";
         const emptyMsg = filterDate && filteredCities.length === 0 ? `<div class="empty-state">Seçilen tarihte etkinlik bulunamadı. Farklı bir ay deneyin!</div>` : "";
         results.innerHTML = `\n      <div class="upcoming-events-default">\n        <div class="explore-section-header">\n          <h3>${label}</h3>\n          <p class="muted">${subLabel}</p>\n        </div>\n        ${emptyMsg}\n        <div class="upcoming-cities-grid">\n          ${filteredCities.map(dest => `\n            <div class="upcoming-city-card" onclick="renderExploreResults('${escapeAttribute(dest.city)}')" style="cursor:pointer;">\n              <div class="upcoming-city-img" style="background-image:url('${escapeAttribute(dest.image)}')"></div>\n              <div class="upcoming-city-body">\n                <div class="upcoming-city-title">\n                  <span class="upcoming-flag">🌍</span>\n                  <strong>${escapeHtml(dest.city)}</strong>\n                  ${state.ratingCache?.[dest.id]?.avg ? `<span class="rating">★ ${state.ratingCache[dest.id].avg}</span>` : ""}\n                  <span class="upcoming-country muted">${escapeHtml(dest.country)}</span>\n                </div>\n                <ul class="upcoming-events-list">\n                  ${dest.filteredEvents.slice(0, 2).map(ev => `\n                    <li>\n                      <span class="event-dot">🎪</span>\n                      <span>${escapeHtml(ev.title)}</span>\n                      <span class="event-when muted">${escapeHtml(ev.date?.when || "")}</span>\n                    </li>\n                  `).join("")}\n                </ul>\n                <button class="ghost-btn explore-city-btn" type="button">Şehri Keşfet →</button>\n              </div>\n            </div>\n          `).join("")}\n        </div>\n      </div>\n    `;
@@ -7430,7 +7517,7 @@ async function renderCommunity(category = "all") {
     qsa(".cat-link").forEach(btn => btn.classList.toggle("is-active", btn.dataset.cat === category));
     list.innerHTML = `<div class="loading-shimmer" style="height:100px; margin-bottom:12px; border-radius:12px;"></div>`.repeat(3);
     try {
-        let query = db.collection("topics");
+        let query = db.collection("topics").where("status", "==", "published");
         if (category !== "all") query = query.where("category", "==", category);
         const snapshot = await query.get();
         let topics = snapshot.docs.map(d => ({
@@ -7887,7 +7974,7 @@ async function renderCommunity(category = state.communityCategory || "all") {
     qsa(".cat-link").forEach(btn => btn.classList.toggle("is-active", btn.dataset.cat === category));
     list.innerHTML = `<div class="loading-shimmer" style="height:100px; margin-bottom:12px; border-radius:12px;"></div>`.repeat(3);
     try {
-        let query = db.collection("topics");
+        let query = db.collection("topics").where("status", "==", "published");
         if (category !== "all") query = query.where("category", "==", category);
         const snapshot = await query.get();
         const topics = snapshot.docs.map(d => ({
@@ -7898,7 +7985,7 @@ async function renderCommunity(category = state.communityCategory || "all") {
             list.innerHTML = `<div class="empty-state community-empty">\n        <p class="muted">${state.lang === "tr" ? "Henüz bu kategoride başlık yok. İlkini sen başlat!" : "No topics in this category yet. Start the first one!"}</p>\n      </div>`;
             return;
         }
-        list.innerHTML = topics.map(topic => `\n      <article class="topic-card" data-topic-id="${escapeAttribute(topic.id)}">\n        <div class="topic-header">\n          <span class="topic-badge">${escapeHtml(t(COMMUNITY_CATEGORIES[topic.category] || topic.category))}</span>\n          <span class="muted" style="font-size:0.75rem;">${formatCommunityDate(topic.createdAt)}</span>\n        </div>\n        <div class="topic-title">${escapeHtml(topic.title)}</div>\n        ${topic.body ? `<p class="topic-excerpt">${escapeHtml(topic.body).slice(0, 150)}${String(topic.body).length > 150 ? "..." : ""}</p>` : ""}\n        ${topic.photoURL ? `<img class="content-photo" src="${escapeAttribute(topic.photoURL)}" alt="Topluluk fotografi" data-lightbox-src="${escapeAttribute(topic.photoURL)}" />` : ""}\n        <div class="topic-meta">\n          <span>👤 ${escapeHtml(topic.userName || (state.lang === "tr" ? "Gezgin" : "Traveler"))}</span>\n          <span>💬 ${Number(topic.replyCount || 0)} ${state.lang === "tr" ? "Yanıt" : (Number(topic.replyCount) === 1 ? "Reply" : "Replies")}</span>\n        </div>\n        ${communityTrustHTML(topic)}\n      </article>\n    `).join("");
+        list.innerHTML = topics.map(topic => `\n      <article class="topic-card" data-topic-id="${escapeAttribute(topic.id)}">\n        <div class="topic-header">\n          <span class="topic-badge">${escapeHtml(t(COMMUNITY_CATEGORIES[topic.category] || topic.category))}</span>\n          <span class="muted" style="font-size:0.75rem;">${formatCommunityDate(topic.createdAt)}</span>\n        </div>\n        <div class="topic-title">${escapeHtml(topic.title)}</div>\n        ${topic.body ? `<p class="topic-excerpt">${escapeHtml(topic.body).slice(0, 150)}${String(topic.body).length > 150 ? "..." : ""}</p>` : ""}\n        ${topic.photoURL ? `<img class="content-photo" src="${escapeAttribute(topic.photoURL)}" alt="Topluluk fotoğrafı" data-lightbox-src="${escapeAttribute(topic.photoURL)}" />` : ""}\n        <div class="topic-meta">\n          <span>👤 ${escapeHtml(topic.userName || (state.lang === "tr" ? "Gezgin" : "Traveler"))}</span>\n          <span>💬 ${Number(topic.replyCount || 0)} ${state.lang === "tr" ? "Yanıt" : (Number(topic.replyCount) === 1 ? "Reply" : "Replies")}</span>\n        </div>\n        ${communityTrustHTML(topic)}\n      </article>\n    `).join("");
     } catch (err) {
         console.error("Community load error:", err);
         const message = err?.code === "permission-denied" ? "Topluluk verileri için Firestore izni eksik. Güncel firestore.rules dosyasını Firebase'e deploy etmelisin." : "Topluluk verileri yüklenemedi. Bağlantıyı kontrol edip tekrar deneyebilirsin.";
@@ -7913,7 +8000,7 @@ function openNewTopicModal() {
         toast("Başlık açmak için giriş yapmalısınız.", "warning");
         return;
     }
-    openCommunityModal(`\n    <div class="topic-modal-content">\n      <p class="eyebrow">Topluluk</p>\n      <h2 style="margin:0 0 16px;color:var(--navy);">Yeni Başlık Aç</h2>\n      <form id="newTopicForm" class="community-form">\n        <fieldset class="community-category-picker">\n          <legend>Kategori</legend>\n          <input type="hidden" name="category" value="vize" />\n          <div class="community-category-options" role="radiogroup" aria-label="Kategori secimi">\n            <button class="community-category-option is-active" type="button" data-topic-category="vize" role="radio" aria-checked="true">Vize & Pasaport</button>\n            <button class="community-category-option" type="button" data-topic-category="konaklama" role="radio" aria-checked="false">Konaklama</button>\n            <button class="community-category-option" type="button" data-topic-category="ulasim" role="radio" aria-checked="false">Ulasim</button>\n            <button class="community-category-option" type="button" data-topic-category="oneriler" role="radio" aria-checked="false">Tavsiyeler</button>\n          </div>\n        </fieldset>\n        <label>\n          Başlık\n          <input name="title" type="text" maxlength="90" placeholder="Örn. Amsterdam için ulaşım kartı önerisi" required />\n        </label>\n        <label>\n          Mesaj\n          <textarea name="body" rows="6" maxlength="1200" placeholder="Sorunu veya deneyimini yaz..." required></textarea>\n        </label>\n        <label class="content-photo-field">\n          <span>Fotograf ekle</span>\n          <input name="photo" type="file" accept="image/*" />\n        </label>\n        <div class="community-form-actions">\n          <button class="ghost-btn" type="button" id="modalCancelBtn">Vazgeç</button>\n          <button class="primary-btn" type="submit">Yayınla</button>\n        </div>\n      </form>\n    </div>\n  `);
+    openCommunityModal(`\n    <div class="topic-modal-content">\n      <p class="eyebrow">Topluluk</p>\n      <h2 style="margin:0 0 16px;color:var(--navy);">Yeni Başlık Aç</h2>\n      <form id="newTopicForm" class="community-form">\n        <fieldset class="community-category-picker">\n          <legend>Kategori</legend>\n          <input type="hidden" name="category" value="vize" />\n          <div class="community-category-options" role="radiogroup" aria-label="Kategori secimi">\n            <button class="community-category-option is-active" type="button" data-topic-category="vize" role="radio" aria-checked="true">Vize & Pasaport</button>\n            <button class="community-category-option" type="button" data-topic-category="konaklama" role="radio" aria-checked="false">Konaklama</button>\n            <button class="community-category-option" type="button" data-topic-category="ulasim" role="radio" aria-checked="false">Ulasim</button>\n            <button class="community-category-option" type="button" data-topic-category="oneriler" role="radio" aria-checked="false">Tavsiyeler</button>\n          </div>\n        </fieldset>\n        <label>\n          Başlık\n          <input name="title" type="text" maxlength="90" placeholder="Örn. Amsterdam için ulaşım kartı önerisi" required />\n        </label>\n        <label>\n          Mesaj\n          <textarea name="body" rows="6" maxlength="1200" placeholder="Sorunu veya deneyimini yaz..." required></textarea>\n        </label>\n        <label class="content-photo-field">\n          <span>Fotoğraf ekle</span>\n          <input name="photo" type="file" accept="image/*" />\n        </label>\n        <div class="community-form-actions">\n          <button class="ghost-btn" type="button" id="modalCancelBtn">Vazgeç</button>\n          <button class="primary-btn" type="submit">Yayınla</button>\n        </div>\n      </form>\n    </div>\n  `);
 }
 
 async function handleNewTopicSubmit(event) {
@@ -7936,7 +8023,7 @@ async function handleNewTopicSubmit(event) {
     }
     const topicModeration = await moderateText(`${title}\n${body}`, "community_topic");
     if (!topicModeration?.ok) {
-        toast("Icerik kurallarina takildigi icin baslik yayinlanamadi.", "error");
+        toast("İçerik kurallarına takıldığı için başlık yayınlanamadı.", "error");
         return;
     }
     const btn = form.querySelector("button[type=submit]");
@@ -7985,13 +8072,13 @@ async function openTopicDetail(topicId) {
             id: topicDoc.id,
             ...topicDoc.data()
         };
-        const repliesSnap = await topicRef.collection("replies").get();
+        const repliesSnap = await topicRef.collection("replies").where("status", "==", "published").get();
         const replies = repliesSnap.docs.map(d => ({
             id: d.id,
             ...d.data()
         })).filter(item => !item.status || item.status === "published").sort((a, b) => getReviewTime(a.createdAt) - getReviewTime(b.createdAt));
         const user = getCurrentUser();
-        openCommunityModal(`\n      <div class="topic-modal-content">\n        <div class="topic-header">\n          <span class="topic-badge">${escapeHtml(t(COMMUNITY_CATEGORIES[topic.category] || topic.category))}</span>\n          <span class="muted" style="font-size:0.8rem;">${formatCommunityDate(topic.createdAt)}</span>\n        </div>\n        <h2 style="margin:8px 0;color:var(--navy);">${escapeHtml(topic.title)}</h2>\n        <div class="topic-meta" style="margin-bottom:16px;">\n          <span>👤 ${escapeHtml(topic.userName || (state.lang === "tr" ? "Gezgin" : "Traveler"))}</span>\n          <span>💬 ${replies.length} ${state.lang === "tr" ? "Yanıt" : (replies.length === 1 ? "Reply" : "Replies")}</span>\n        </div>\n        ${communityTrustHTML(topic, replies)}\n        <p class="topic-body">${escapeHtml(topic.body || "")}</p>\n        ${topic.photoURL ? `<img class="content-photo content-photo-wide" src="${escapeAttribute(topic.photoURL)}" alt="Baslik fotografi" data-lightbox-src="${escapeAttribute(topic.photoURL)}" />` : ""}\n\n        <div class="topic-replies">\n          ${replies.length ? replies.map(reply => `\n            <div class="topic-reply">\n              <div class="topic-meta" style="justify-content:space-between;">\n                <span>👤 ${escapeHtml(reply.userName || (state.lang === "tr" ? "Gezgin" : "Traveler"))}</span>\n                <span>${formatCommunityDate(reply.createdAt)}</span>\n              </div>\n              ${communityTrustHTML(reply)}\n              <p>${escapeHtml(reply.body)}</p>\n              ${reply.photoURL ? `<img class="content-photo" src="${escapeAttribute(reply.photoURL)}" alt="Yanit fotografi" data-lightbox-src="${escapeAttribute(reply.photoURL)}" />` : ""}\n            </div>\n          `).join("") : `<p class="muted" style="margin-top:18px;">${t("Henüz yanıt yok.")}</p>`}\n        </div>\n\n        ${user ? `\n          <form id="topicReplyForm" class="community-form" data-topic-reply="${escapeAttribute(topic.id)}">\n            <label>\n              ${t("Yanıtın")}\n              <textarea name="body" rows="4" maxlength="900" placeholder="${t("Yanıtını yaz...")}" required></textarea>\n            </label>\n            <label class="content-photo-field"><span>${t("Fotograf ekle")}</span><input name="photo" type="file" accept="image/*" /></label>\n            <button class="primary-btn" type="submit">${t("Yanıt Gönder")}</button>\n          </form>\n        ` : `<button class="ghost-btn" type="button" data-route="auth" style="margin-top:18px;">${t("Yanıt vermek için giriş yap")}</button>`}\n      </div>\n    `);
+        openCommunityModal(`\n      <div class="topic-modal-content">\n        <div class="topic-header">\n          <span class="topic-badge">${escapeHtml(t(COMMUNITY_CATEGORIES[topic.category] || topic.category))}</span>\n          <span class="muted" style="font-size:0.8rem;">${formatCommunityDate(topic.createdAt)}</span>\n        </div>\n        <h2 style="margin:8px 0;color:var(--navy);">${escapeHtml(topic.title)}</h2>\n        <div class="topic-meta" style="margin-bottom:16px;">\n          <span>👤 ${escapeHtml(topic.userName || (state.lang === "tr" ? "Gezgin" : "Traveler"))}</span>\n          <span>💬 ${replies.length} ${state.lang === "tr" ? "Yanıt" : (replies.length === 1 ? "Reply" : "Replies")}</span>\n        </div>\n        ${communityTrustHTML(topic, replies)}\n        <p class="topic-body">${escapeHtml(topic.body || "")}</p>\n        ${topic.photoURL ? `<img class="content-photo content-photo-wide" src="${escapeAttribute(topic.photoURL)}" alt="Başlık fotografi" data-lightbox-src="${escapeAttribute(topic.photoURL)}" />` : ""}\n\n        <div class="topic-replies">\n          ${replies.length ? replies.map(reply => `\n            <div class="topic-reply">\n              <div class="topic-meta" style="justify-content:space-between;">\n                <span>👤 ${escapeHtml(reply.userName || (state.lang === "tr" ? "Gezgin" : "Traveler"))}</span>\n                <span>${formatCommunityDate(reply.createdAt)}</span>\n              </div>\n              ${communityTrustHTML(reply)}\n              <p>${escapeHtml(reply.body)}</p>\n              ${reply.photoURL ? `<img class="content-photo" src="${escapeAttribute(reply.photoURL)}" alt="Yanıt fotoğrafı" data-lightbox-src="${escapeAttribute(reply.photoURL)}" />` : ""}\n            </div>\n          `).join("") : `<p class="muted" style="margin-top:18px;">${t("Henüz yanıt yok.")}</p>`}\n        </div>\n\n        ${user ? `\n          <form id="topicReplyForm" class="community-form" data-topic-reply="${escapeAttribute(topic.id)}">\n            <label>\n              ${t("Yanıtın")}\n              <textarea name="body" rows="4" maxlength="900" placeholder="${t("Yanıtını yaz...")}" required></textarea>\n            </label>\n            <label class="content-photo-field"><span>${t("Fotoğraf ekle")}</span><input name="photo" type="file" accept="image/*" /></label>\n            <button class="primary-btn" type="submit">${t("Yanıt Gönder")}</button>\n          </form>\n        ` : `<button class="ghost-btn" type="button" data-route="auth" style="margin-top:18px;">${t("Yanıt vermek için giriş yap")}</button>`}\n      </div>\n    `);
     } catch (err) {
         console.error("Topic detail error:", err);
         openCommunityModal(`<div class="empty-state">${state.lang === "tr" ? "Başlık detayları yüklenemedi." : "Failed to load topic details."}</div>`);
@@ -8016,7 +8103,7 @@ async function handleTopicReplySubmit(event) {
     }
     const replyModeration = await moderateText(body, "community_reply");
     if (!replyModeration?.ok) {
-        toast("Icerik kurallarina takildigi icin yanit gonderilemedi.", "error");
+        toast("İçerik kurallarına takıldığı için yanıt gönderilemedi.", "error");
         return;
     }
     const btn = form.querySelector("button[type=submit]");
@@ -9270,9 +9357,9 @@ const TRANSLATIONS = {
         "Sana Göre": "Sana Göre",
         "Kişi özel rota önerileri": "Kişisel rota önerileri",
         "Mini Test": "Mini Test",
-        "Bana uygun sehir bul": "Bana uygun şehir bul",
+        "Bana uygun şehir bul": "Bana uygun şehir bul",
         "5 soruda seyahat tarzini cikaralim": "5 soruda seyahat tarzını çıkaralım",
-        "Butce, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.": "Bütçe, tempo, ilgi alanı ve mevsime göre en uygun rotaları önerir.",
+        "Bütçe, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.": "Bütçe, tempo, ilgi alanı ve mevsime göre en uygun rotaları önerir.",
         "Teste Basla": "Teste Başla",
         
         // Explore Page
@@ -9312,7 +9399,7 @@ const TRANSLATIONS = {
         
         // Buttons & Modals
         "Planı Kaydet": "Planı Kaydet",
-        "Plani Duzenle": "Planı Düzenle",
+        "Planı Düzenle": "Planı Düzenle",
         "Takvime Ekle": "Takvime Ekle",
         "Gezi Notlari": "Gezi Notları",
         "Fiyat Alarmi": "Fiyat Alarmı",
@@ -9418,7 +9505,7 @@ const TRANSLATIONS = {
         "Vazgeç": "Vazgeç",
         "Yayınla": "Yayınla",
         "Yanıtın": "Yanıtın",
-        "Fotograf ekle": "Fotoğraf ekle",
+        "Fotoğraf ekle": "Fotoğraf ekle",
         "Yanıt Gönder": "Yanıt Gönder",
         "Yanıt vermek için giriş yap": "Yanıt vermek için giriş yap",
         "Seyahat Topluluğu": "Seyahat Topluluğu",
@@ -9458,7 +9545,7 @@ const TRANSLATIONS = {
         "Henüz yanıt yok.": "Henüz yanıt yok.",
         "Tekrar Dene": "Tekrar Dene",
         "Önce bir hesaplama yapın.": "Önce bir hesaplama yapın.",
-        "Once bir plan hesaplayin.": "Önce bir plan hesaplayın.",
+        "Önce bir plan hesaplayın.": "Önce bir plan hesaplayın.",
         "Once bir hesaplama yapin.": "Önce bir hesaplama yapın.",
         "⚠️ Bu destinasyon zaten karşılaştırma listesinde!": "⚠️ Bu destinasyon zaten karşılaştırma listesinde!",
         "⚠️ En fazla 4 destinasyon karşılaştırabilirsiniz. Birini çıkarın.": "⚠️ En fazla 4 destinasyon karşılaştırabilirsiniz. Birini çıkarın.",
@@ -9541,9 +9628,9 @@ const TRANSLATIONS = {
         "Sana Göre": "For You",
         "Kişi özel rota önerileri": "Personalized Recommendations",
         "Mini Test": "Mini Quiz",
-        "Bana uygun sehir bul": "Find a City for Me",
+        "Bana uygun şehir bul": "Find a City for Me",
         "5 soruda seyahat tarzini cikaralim": "Find your travel style in 5 questions",
-        "Butce, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.": "Suggests the best routes based on budget, pace, interest, and season.",
+        "Bütçe, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.": "Suggests the best routes based on budget, pace, interest, and season.",
         "Teste Basla": "Start Quiz",
         
         // Explore Page
@@ -9583,7 +9670,7 @@ const TRANSLATIONS = {
         
         // Buttons & Modals
         "Planı Kaydet": "Save Plan",
-        "Plani Duzenle": "Edit Plan",
+        "Planı Düzenle": "Edit Plan",
         "Takvime Ekle": "Add to Calendar",
         "Gezi Notlari": "Travel Notes",
         "Fiyat Alarmi": "Price Alert",
@@ -9690,7 +9777,7 @@ const TRANSLATIONS = {
         "Vazgeç": "Cancel",
         "Yayınla": "Publish",
         "Yanıtın": "Your reply",
-        "Fotograf ekle": "Add photo",
+        "Fotoğraf ekle": "Add photo",
         "Yanıt Gönder": "Send Reply",
         "Yanıt vermek için giriş yap": "Log in to reply",
         "Seyahat Topluluğu": "Travel Community",
@@ -9730,7 +9817,7 @@ const TRANSLATIONS = {
         "Henüz yanıt yok.": "No replies yet.",
         "Tekrar Dene": "Retry",
         "Önce bir hesaplama yapın.": "Please calculate a budget first.",
-        "Once bir plan hesaplayin.": "Please calculate a plan first.",
+        "Önce bir plan hesaplayın.": "Please calculate a plan first.",
         "Once bir hesaplama yapin.": "Please calculate a budget first.",
         "⚠️ Bu destinasyon zaten karşılaştırma listesinde!": "⚠️ This destination is already in the comparison list!",
         "⚠️ En fazla 4 destinasyon karşılaştırabilirsiniz. Birini çıkarın.": "⚠️ You can compare up to 4 destinations. Remove one first.",
@@ -9860,10 +9947,20 @@ const TRANSLATIONS = {
 
 const TRANSLATION_OVERRIDES = {
     tr: {
-        "Bana uygun sehir bul": "Bana uygun şehir bul",
+        "Rotanı seç. Bütçeni bil. Yola çık.": "Rotanı seç. Bütçeni bil. Yola çık.",
+        "Ulaşım, konaklama ve günlük harcamaları tek yerde hesapla; sana uygun rotaları güvenle keşfet.": "Ulaşım, konaklama ve günlük harcamaları tek yerde hesapla; sana uygun rotaları güvenle keşfet.",
+        "Seyahat maliyetini öğren": "Seyahat maliyetini öğren",
+        "Rota bilgilerini gir, tahmini bütçeni anında göre.": "Rota bilgilerini gir, tahmini bütçeni anında göre.",
+        "Bütçeme göre bul": "Bütçeme göre bul",
+        "Parana uygun rotaları gör": "Parana uygun rotaları gör",
+        "AI ile planla": "AI ile planla",
+        "Gün gün rota taslağı oluştur": "Gün gün rota taslağı oluştur",
+        "Haritada keşfet": "Haritada keşfet",
+        "Yeni destinasyonlara göz at": "Yeni destinasyonlara göz at",
+        "Bana uygun şehir bul": "Bana uygun şehir bul",
         "5 soruda seyahat tarzini cikaralim": "5 soruda seyahat tarzını çıkaralım",
-        "Butce, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.": "Bütçe, tempo, ilgi alanı ve mevsime göre en uygun rotaları önerir.",
-        "Plani Duzenle": "Planı Düzenle",
+        "Bütçe, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.": "Bütçe, tempo, ilgi alanı ve mevsime göre en uygun rotaları önerir.",
+        "Planı Düzenle": "Planı Düzenle",
         "Gezi Notlari": "Gezi Notları",
         "Fiyat Alarmi": "Fiyat Alarmı",
         "Favorilerine gore rota onerileri ve hesaplama tercihleri daha isabetli siralanir.": "Favorilerine göre rota önerileri ve hesaplama tercihleri daha isabetli sıralanır.",
@@ -9872,10 +9969,10 @@ const TRANSLATION_OVERRIDES = {
         "3 favori rota sec": "3 favori rota seç",
         "Fiyat Takipcisi": "Fiyat Takipçisi",
         "Plan Ustasi": "Plan Ustası",
-        "Once bir plan hesaplayin.": "Önce bir plan hesaplayın.",
+        "Önce bir plan hesaplayın.": "Önce bir plan hesaplayın.",
         "Once bir hesaplama yapin.": "Önce bir hesaplama yapın.",
         "WAYG AI kullanmak icin giris yapmalisiniz.": "WAYG AI kullanmak için giriş yapmalısınız.",
-        "Fotograf ekle": "Fotoğraf ekle",
+        "Fotoğraf ekle": "Fotoğraf ekle",
         "Seyahat Checklist": "Seyahat Kontrol Listesi",
         "Giriş Yap / Kayıt Ol": "Giriş Yap / Kayıt Ol",
         "Rota hesaplamak için en az bir durak ekleyin.": "Rota hesaplamak için en az bir durak ekleyin."
@@ -9900,8 +9997,16 @@ const TRANSLATION_OVERRIDES = {
         "Beni hatırla": "Remember me",
         "Yeni Şifre": "New Password",
         "Yeni Şifre (Tekrar)": "Confirm New Password",
-        "Nereye Gidiyorsun?": "Where Are You Going?",
-        "Seyahat maliyetinizi hesaplayın, bütçenize uygun destinasyonları keşfedin": "Estimate your trip cost and find destinations that match your budget.",
+        "Rotanı seç. Bütçeni bil. Yola çık.": "Choose your route. Know your budget. Go.",
+        "Ulaşım, konaklama ve günlük harcamaları tek yerde hesapla; sana uygun rotaları güvenle keşfet.": "Estimate transport, accommodation, and daily costs in one place, then discover trips that fit you.",
+        "Seyahat maliyetini öğren": "Estimate your trip cost",
+        "Rota bilgilerini gir, tahmini bütçeni anında göre.": "Enter your trip details and get an instant estimate.",
+        "Bütçeme göre bul": "Find trips by budget",
+        "Parana uygun rotaları gör": "See routes that fit your budget",
+        "AI ile planla": "Plan with AI",
+        "Gün gün rota taslağı oluştur": "Build a day-by-day itinerary",
+        "Haritada keşfet": "Explore the map",
+        "Yeni destinasyonlara göz at": "Discover new destinations",
         "Ulaşım Yöntemi": "Transport",
         "Ulaşım Yönü": "Trip Type",
         "Seyahat Süresi": "Trip Length",
@@ -9912,9 +10017,9 @@ const TRANSLATION_OVERRIDES = {
         "Hızlı destinasyon seçimi": "Quick Picks",
         "Sana Göre": "For You",
         "Kişi özel rota önerileri": "Recommended for You",
-        "Bana uygun sehir bul": "Find My Match",
+        "Bana uygun şehir bul": "Find My Match",
         "5 soruda seyahat tarzini cikaralim": "Find your travel style in 5 questions",
-        "Butce, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.": "Get route ideas based on your budget, pace, interests, and season.",
+        "Bütçe, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.": "Get route ideas based on your budget, pace, interests, and season.",
         "Teste Basla": "Start Quiz",
         "Gidilecek yerler listesi": "Destinations",
         "Ege & Akdeniz": "Aegean & Mediterranean",
@@ -9934,7 +10039,7 @@ const TRANSLATION_OVERRIDES = {
         "Genel Seyahat Tarzı": "Travel Style",
         "Rotayı Hesapla": "Calculate Route",
         "Durak Ekle": "Add Stop",
-        "Plani Duzenle": "Edit Plan",
+        "Planı Düzenle": "Edit Plan",
         "Gezi Notlari": "Trip Notes",
         "Fiyat Alarmi": "Price Alert",
         "Karşılaştırmaya Ekle": "Add to Comparison",
@@ -9978,7 +10083,7 @@ const TRANSLATION_OVERRIDES = {
         "Seyahat asistanın": "Your travel assistant",
         "Merhaba! Seyahat rotası, bütçe, vize veya konaklama hakkında bir şeyler sorabilirsin.": "Hi! Ask me about routes, budgets, visas, accommodation, or trip ideas.",
         "+ Yeni Başlık Aç": "+ New Topic",
-        "Fotograf ekle": "Add a photo",
+        "Fotoğraf ekle": "Add a photo",
         "Yanıt vermek için giriş yap": "Log in to reply",
         "Bilgi paylaş, sorularını sor, diğer gezginlerle tanış.": "Share tips, ask questions, and meet other travelers.",
         "Birden fazla destinasyonu sırasıyla ekleyin, seyahatinizin toplam bütçesini ve haritasını çıkarın.": "Add destinations in order, then calculate your total budget and route map.",
@@ -9999,7 +10104,7 @@ const TRANSLATION_OVERRIDES = {
         "Aktif tartışma": "Active discussion",
         "Tarih doğrulandı": "Date verified",
         "Önce bir hesaplama yapın.": "Run a calculation first.",
-        "Once bir plan hesaplayin.": "Calculate a plan first.",
+        "Önce bir plan hesaplayın.": "Calculate a plan first.",
         "Once bir hesaplama yapin.": "Run a calculation first.",
         "Lütfen en az 3 karakter yorum yazın. ✍️": "Please write a comment with at least 3 characters. ✍️",
         "Başlık açmak için giriş yapmalısınız.": "Log in to start a topic.",
@@ -10181,8 +10286,16 @@ const UI_SELECTORS_MAP = {
     '.mobile-nav-user-btn[data-route="plans"]': 'Planlarım',
     '.mobile-nav-user-btn[data-route="favorites"]': 'Favorilerim',
     
-    '#homeTitle': 'Nereye Gidiyorsun?',
-    '#homeTitle + p': 'Seyahat maliyetinizi hesaplayın, bütçenize uygun destinasyonları keşfedin',
+    '#homeTitle': 'Rotanı seç. Bütçeni bil. Yola çık.',
+    '#homeTitle + .hero-lead': 'Ulaşım, konaklama ve günlük harcamaları tek yerde hesapla; sana uygun rotaları güvenle keşfet.',
+    '.calculator-heading h2': 'Seyahat maliyetini öğren',
+    '.calculator-heading p': 'Rota bilgilerini gir, tahmini bütçeni anında göre.',
+    '.hero-shortcuts button:nth-child(1) strong': 'Bütçeme göre bul',
+    '.hero-shortcuts button:nth-child(1) small': 'Parana uygun rotaları gör',
+    '.hero-shortcuts button:nth-child(2) strong': 'AI ile planla',
+    '.hero-shortcuts button:nth-child(2) small': 'Gün gün rota taslağı oluştur',
+    '.hero-shortcuts button:nth-child(3) strong': 'Haritada keşfet',
+    '.hero-shortcuts button:nth-child(3) small': 'Yeni destinasyonlara göz at',
     '#destinationsTitle': 'Gidilecek yerler listesi',
     '#budgetTitle': 'Bütçene sığan rotaları bul',
     '#mapTitle': 'Destinasyonları Haritada Keşfet',
@@ -10202,9 +10315,9 @@ const UI_SELECTORS_MAP = {
     '[aria-labelledby="personalizedTitle"] .eyebrow': 'Sana Göre',
     '#personalizedTitle': 'Kişi özel rota önerileri',
     '[aria-labelledby="tripMatchTitle"] .eyebrow': 'Mini Test',
-    '#tripMatchTitle': 'Bana uygun sehir bul',
+    '#tripMatchTitle': 'Bana uygun şehir bul',
     '.trip-match-panel h3': '5 soruda seyahat tarzini cikaralim',
-    '.trip-match-panel p': 'Butce, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.',
+    '.trip-match-panel p': 'Bütçe, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.',
     '#openTripMatchBtn': 'Teste Basla',
     '[aria-labelledby="aiPlannerTitle"] .eyebrow': 'AI Planlayıcı',
     '#aiPlannerTitle': 'Dakikalar içinde rota taslağı',
@@ -10216,7 +10329,7 @@ const UI_SELECTORS_MAP = {
     '#addStopBtn': 'Durak Ekle',
     
     '#saveCurrentPlanBtn': 'Planı Kaydet',
-    '#editPlanBtn': 'Plani Duzenle',
+    '#editPlanBtn': 'Planı Düzenle',
     '#calendarPlanBtn': 'Takvime Ekle',
     '#planNotesBtn': 'Gezi Notlari',
     '#priceAlertBtn': 'Fiyat Alarmi',
@@ -10469,7 +10582,7 @@ function t(key) {
 function syncAiPlannerText(lang = state.lang) {
     const isEn = lang === "en";
     const textMap = {
-        '[data-ai-planner-nav]': isEn ? "AI Planner" : "AI Planlayıcı",
+        '.nav-link[data-ai-planner-nav], .mobile-nav-link[data-ai-planner-nav]': isEn ? "AI Planner" : "AI Planlayıcı",
         '[aria-labelledby="aiPlannerTitle"] .eyebrow': isEn ? "New Feature" : "Yeni Özellik",
         '#aiPlannerTitle': isEn ? "AI Planner" : "AI Planlayıcı",
         '#aiPlannerForm button[type="submit"]': isEn ? "Create Draft Plan" : "Plan Taslağı Oluştur",

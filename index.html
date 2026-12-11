@@ -5,21 +5,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WAYG | Where Are You Going</title>
-  <meta name="description" content="Seyahat bütçenizi hesaplayın, bütçenize uygun destinasyonları keşfedin." />
+  <meta name="description" content="Ulaşım, konaklama ve günlük harcamaları hesaplayın; bütçenize uygun seyahat rotalarını WAYG ile keşfedin." />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#1B2B6B" />
-  <link rel="canonical" href="https://wayg-ai.vercel.app/" />
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6038406936916725" crossorigin="anonymous"></script>
+  <link rel="canonical" href="https://www.waygtravelplanner.com/" />
   <meta property="og:title" content="WAYG | Where Are You Going" />
   <meta property="og:description" content="Seyahat bütçenizi hesaplayın, rotanızı planlayın ve destinasyonları karşılaştırın." />
   <meta property="og:type" content="website" />
-  <meta property="og:image" content="https://wayg-ai.vercel.app/assets/world_landmarks_bg.png" />
-  <meta property="og:url" content="https://wayg-ai.vercel.app/" />
+  <meta property="og:image" content="https://www.waygtravelplanner.com/assets/world_landmarks_bg.png" />
+  <meta property="og:url" content="https://www.waygtravelplanner.com/" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preload" as="image" href="assets/world_landmarks_bg.png" fetchpriority="high" />
-  <link rel="stylesheet" href="styles.css?v=18" />
-  <link rel="stylesheet" href="mobile.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="stylesheet" href="mobile.css?v=7" />
   
   <style>
     
@@ -297,7 +298,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="firebase.config.js?v=2"></script>
-  <script src="firebase.js?v=4"></script>
+  <script src="firebase.js?v=5"></script>
   
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
   <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
@@ -305,6 +306,7 @@
 </head>
 
 <body>
+  <a class="skip-link" href="#home">Ana içeriğe geç</a>
   
   <div id="pageLoader" class="page-transition-overlay is-faded">
     <div class="loader-content">
@@ -348,7 +350,7 @@
           <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" />
           <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z" />
         </svg>
-        AI PlanlayÄ±cÄ±
+        AI Planlayıcı
       </button>
       <button class="nav-link" type="button" data-route="budget">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -451,6 +453,13 @@
             </svg>
             Moderasyon
           </a>
+          <a href="#admin" class="dropdown-item dropdown-subitem admin-only" data-route="admin">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 5v14" />
+              <path d="M5 12h14" />
+            </svg>
+            Rota Ekleme
+          </a>
           <div class="dropdown-divider"></div>
           <button id="logoutBtn" class="dropdown-item text-danger" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -496,7 +505,7 @@
         </button>
         <button class="mobile-nav-link" type="button" data-ai-planner-nav>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></svg>
-          AI PlanlayÄ±cÄ±
+          AI Planlayıcı
         </button>
         <button class="mobile-nav-link" type="button" data-route="budget">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
@@ -532,7 +541,7 @@
           </div>
           <div class="mobile-nav-user-info">
             <div class="mobile-nav-user-name" id="mobileDrawerUserName">Kullanıcı</div>
-            <div class="mobile-nav-user-sub">Profilimi Gör â†’</div>
+            <div class="mobile-nav-user-sub">Profilimi Gör →</div>
           </div>
         </div>
         <div class="mobile-nav-user-actions">
@@ -547,6 +556,14 @@
           <button class="mobile-nav-user-btn" type="button" data-route="favorites">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
             Favorilerim
+          </button>
+          <button class="mobile-nav-user-btn admin-only" type="button" data-route="moderation">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Moderasyon
+          </button>
+          <button class="mobile-nav-user-btn admin-only" type="button" data-route="admin">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            Rota Ekleme
           </button>
         </div>
         <button id="mobileLogoutBtn" class="mobile-nav-user-btn mobile-nav-logout-btn" type="button" style="width:100%;margin-top:4px;">
@@ -573,15 +590,25 @@
 
       
       <div class="hero-band">
-        <p style="color:var(--teal);font-weight:700;font-size:0.85rem;letter-spacing:1px;margin-bottom:12px;">WHERE ARE
-          YOU GOING</p>
-        <h1 id="homeTitle">Nereye Gidiyorsun?</h1>
-        <p>Seyahat maliyetinizi hesaplayın, bütçenize uygun destinasyonları keşfedin</p>
+        <p class="hero-kicker">WHERE ARE YOU GOING</p>
+        <h1 id="homeTitle">Rotanı seç. Bütçeni bil. Yola çık.</h1>
+        <p class="hero-lead">Ulaşım, konaklama ve günlük harcamaları tek yerde hesapla; sana uygun rotaları güvenle keşfet.</p>
+        <div class="hero-benefits" aria-label="WAYG avantajları">
+          <span><strong>1 dk</strong> içinde tahmin</span>
+          <span><strong>100+</strong> rota seçeneği</span>
+          <span><strong>Ücretsiz</strong> seyahat planı</span>
+        </div>
 
 
         
-        <form id="calculatorForm" class="tool-panel" autocomplete="off"
-          style="max-width:960px;margin:0 auto;text-align:left;">
+        <form id="calculatorForm" class="tool-panel hero-calculator" autocomplete="off">
+          <div class="calculator-heading">
+            <div>
+              <span class="calculator-step">HIZLI HESAPLAMA</span>
+              <h2>Seyahat maliyetini öğren</h2>
+            </div>
+            <p>Rota bilgilerini gir, tahmini bütçeni anında göre.</p>
+          </div>
           <div class="form-grid">
             
             <label>
@@ -704,6 +731,21 @@
             Maliyeti Hesapla
           </button>
         </form>
+
+        <div class="hero-shortcuts" aria-label="Hızlı erişim">
+          <button type="button" data-route="budget">
+            <span class="shortcut-icon" aria-hidden="true">₺</span>
+            <span><strong>Bütçeme göre bul</strong><small>Parana uygun rotaları gör</small></span>
+          </button>
+          <button type="button" data-ai-planner-nav>
+            <span class="shortcut-icon" aria-hidden="true">✦</span>
+            <span><strong>AI ile planla</strong><small>Gün gün rota taslağı oluştur</small></span>
+          </button>
+          <button type="button" data-route="map">
+            <span class="shortcut-icon" aria-hidden="true">⌖</span>
+            <span><strong>Haritada keşfet</strong><small>Yeni destinasyonlara göz at</small></span>
+          </button>
+        </div>
       </div>
 
       
@@ -711,7 +753,7 @@
         <section id="resultPanel" class="result-panel" aria-live="polite"></section>
         <div id="resultActionBar" class="result-action-bar" style="display:none;">
           <button id="saveCurrentPlanBtn" class="ghost-btn" type="button">Planı Kaydet</button>
-          <button id="editPlanBtn" class="ghost-btn" type="button">Plani Duzenle</button>
+          <button id="editPlanBtn" class="ghost-btn" type="button">Planı Düzenle</button>
           <button id="calendarPlanBtn" class="ghost-btn" type="button">Takvime Ekle</button>
           <button id="planNotesBtn" class="ghost-btn" type="button">Gezi Notlari</button>
           <button id="priceAlertBtn" class="ghost-btn" type="button">Fiyat Alarmi</button>
@@ -756,14 +798,14 @@
       <section class="section-band trip-match-section" aria-labelledby="tripMatchTitle">
         <div class="section-heading">
           <p class="eyebrow">Mini Test</p>
-          <h2 id="tripMatchTitle">Bana uygun sehir bul</h2>
+          <h2 id="tripMatchTitle">Bana uygun şehir bul</h2>
         </div>
         <div class="trip-match-panel">
           <div>
-            <h3>5 soruda seyahat tarzini cikaralim</h3>
-            <p class="muted">Butce, tempo, ilgi alani ve mevsime gore en uygun rotalari onerir.</p>
+            <h3>5 soruda seyahat tarzını çıkaralım</h3>
+            <p class="muted">Bütçe, tempo, ilgi alanı ve mevsime göre en uygun rotaları önerir.</p>
           </div>
-          <button id="openTripMatchBtn" class="primary-btn" type="button">Teste Basla</button>
+          <button id="openTripMatchBtn" class="primary-btn" type="button">Teste Başla</button>
         </div>
       </section>
 
@@ -1258,7 +1300,7 @@
     <section id="admin" class="page" aria-labelledby="adminTitle">
       <div class="section-heading" style="text-align:left;">
         <p class="eyebrow">Yönetici Paneli</p>
-        <h1 id="adminTitle">Destinasyon ve maliyet verileri</h1>
+        <h1 id="adminTitle">Rota ekleme</h1>
       </div>
 
       <form id="adminDestinationForm" class="tool-panel admin-form" autocomplete="off">
@@ -1369,6 +1411,12 @@
               <button type="button" class="forgot-password-link" id="forgotPasswordBtn">Şifremi unuttum</button>
             </div>
             <button class="primary-btn" type="submit" style="width:100%;min-height:48px;">Giriş Yap</button>
+            <button class="google-auth-btn" type="button" data-google-auth style="width:100%;min-height:46px;">Google ile devam et</button>
+            <p class="auth-legal-note">
+              Giriş yaparak <a href="legal/terms.html">Kullanıcı Sözleşmesi</a> ve
+              <a href="legal/privacy.html">Gizlilik Politikası</a>'nı kabul etmiş olursun.
+              WAYG'deki fiyat, rota, AI ve maliyet bilgileri tahmini verilerdir; doğrudan gerçeği yansıtmayabilir.
+            </p>
 
           </form>
 
@@ -1451,6 +1499,12 @@
               </ul>
             </div>
             <button class="primary-btn" type="submit" style="width:100%;min-height:48px;">Kayıt Ol</button>
+            <button class="google-auth-btn" type="button" data-google-auth style="width:100%;min-height:46px;">Google ile devam et</button>
+            <p class="auth-legal-note">
+              Kayıt olarak <a href="legal/terms.html">Kullanıcı Sözleşmesi</a> ve
+              <a href="legal/privacy.html">Gizlilik Politikası</a>'nı kabul etmiş olursun.
+              WAYG'deki fiyat, rota, AI ve maliyet bilgileri tahmini verilerdir; doğrudan gerçeği yansıtmayabilir.
+            </p>
           </form>
 
         </div>
@@ -1548,6 +1602,15 @@
           <li><a href="#" data-route="contact">İletişim</a></li>
         </ul>
       </div>
+      <div class="footer-col">
+        <h4>Yasal</h4>
+        <ul>
+          <li><a href="legal/privacy.html">Gizlilik Politikasi</a></li>
+          <li><a href="legal/terms.html">Kullanıcı Sözleşmesi</a></li>
+          <li><a href="legal/data-deletion.html">Hesap ve Veri Silme</a></li>
+          <li><a href="legal/index.html">Tum yasal belgeler</a></li>
+        </ul>
+      </div>
     </div>
     <div class="footer-bottom">
       <span>© 2026 WAYG - Where Are You Going. Tüm hakları saklıdır.</span>
@@ -1579,7 +1642,7 @@
     <img id="imageViewerImg" src="" alt="Büyük Fotoğraf" style="max-width: 100%; max-height: 90vh; object-fit: contain; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);" />
   </div>
 
-  <script src="app.js?v=45"></script>
+  <script src="app.js?v=46"></script>
   <script>
     (function () {
       const overlay   = document.getElementById('mobileNavOverlay');
